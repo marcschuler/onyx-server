@@ -3,6 +3,7 @@ package de.marcschuler.onyxserver.service;
 import de.marcschuler.onyxserver.data.Channel;
 import de.marcschuler.onyxserver.data.Chat;
 import de.marcschuler.onyxserver.data.User;
+import de.marcschuler.onyxserver.data.file.FileScope;
 import de.marcschuler.onyxserver.data.message.*;
 import de.marcschuler.onyxserver.dto.data.message.*;
 import de.marcschuler.onyxserver.error.ChatDisabledException;
@@ -19,6 +20,7 @@ import de.marcschuler.onyxserver.webclient.messages.chat.MessageReactionAddEvent
 import de.marcschuler.onyxserver.webclient.messages.chat.MessageReactionRemoveEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -56,6 +58,11 @@ public class ChatService {
         return messageRepository.getMessagesByChatIs(chat);
     }
 
+    /**
+     * Creates a message and sends it to the clients. Files in the message are attached to the chat.
+     * Runs in one transaction, so a rejected message does not attach any of its files.
+     */
+    @Transactional
     public Message createMessage(Chat chat, User user, MessageCreationDTO messageCreationDTO) {
         var message = new Message();
         message.setChat(chat);
@@ -63,7 +70,7 @@ public class ChatService {
         message.setUser(user);
         message.setContent(
                 messageCreationDTO.getContent().stream()
-                        .map(this::createMessageContent).toList());
+                        .map(c -> createMessageContent(c, user, FileScope.CHAT, chat)).toList());
         message.setTimestamp(Instant.now());
         if (messageCreationDTO.getRepliesTo() != null)
             message.setRepliesTo(messageById(messageCreationDTO.getRepliesTo()).orElseThrow());
@@ -85,8 +92,9 @@ public class ChatService {
             }
         }
 
+        // flush, so the message is stored before the clients are notified
         if (!temporary)
-            messageRepository.save(message);
+            messageRepository.saveAndFlush(message);
 
 
         log.info("New message in chat {}", chat.getId());
@@ -100,7 +108,15 @@ public class ChatService {
         return message;
     }
 
-    public MessageContent createMessageContent(MessageContentDTO messageContent) {
+    /**
+     * Creates the entity of a message content. Contained files are attached, see {@link FileService#attach}
+     *
+     * @param messageContent the content
+     * @param actor          the user creating the content
+     * @param scope          what contained files are attached to
+     * @param chat           the chat for {@link FileScope#CHAT}, {@code null} otherwise
+     */
+    public MessageContent createMessageContent(MessageContentDTO messageContent, User actor, FileScope scope, @Nullable Chat chat) {
         return switch (messageContent) {
             case TextMessageContentDTO dto -> {
                 if (dto.getText().trim().isEmpty())
@@ -117,9 +133,10 @@ public class ChatService {
                 yield c;
             }
             case FileMessageContentDTO dto -> {
+                if (dto.getFile() == null || dto.getFile().getId() == null)
+                    throw new InvalidMessageException("file content needs a file");
                 var c = new FileMessageContent();
-                var file = fileService.get(dto.getFile().getId()).orElseThrow();
-                c.setFile(file);
+                c.setFile(fileService.attach(dto.getFile().getId(), actor, scope, chat));
                 yield c;
             }
             case null, default -> throw new IllegalStateException("Message Content " + messageContent + " not found");

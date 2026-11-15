@@ -2,7 +2,6 @@ package de.marcschuler.onyxserver.config.starter;
 
 import de.marcschuler.onyxserver.Util;
 import de.marcschuler.onyxserver.data.permission.Permission;
-import de.marcschuler.onyxserver.data.permission.PermissionType;
 import de.marcschuler.onyxserver.dto.GroupCreateDTO;
 import de.marcschuler.onyxserver.dto.data.InviteDTO;
 import de.marcschuler.onyxserver.dto.data.SimpleGroupDTO;
@@ -51,7 +50,7 @@ public class AdminResetStartupRunner implements CommandLineRunner {
             log.info("Creating an emergency admin group to recover your admin rights");
 
             var permission = new Permission();
-            permission.setPermissions(Set.of(PermissionType.SERVER, PermissionType.SECTION, PermissionType.CHANNEL, PermissionType.USER, PermissionType.SELF));
+            permission.setPermissions(Set.of(Permission.SERVER, Permission.SECTION, Permission.CHANNEL, Permission.USER, Permission.SELF));
             permission.setPriority(Integer.MAX_VALUE);
 
             var groupDto = new GroupCreateDTO();

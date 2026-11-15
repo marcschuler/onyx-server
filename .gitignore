@@ -3,6 +3,7 @@ target/
 !.mvn/wrapper/maven-wrapper.jar
 /data/
 htmlReport/
+working/
 
 ### STS ###
 .apt_generated

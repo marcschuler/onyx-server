@@ -5,7 +5,6 @@ import de.marcschuler.onyxserver.TestService;
 import de.marcschuler.onyxserver.data.Group;
 import de.marcschuler.onyxserver.data.User;
 import de.marcschuler.onyxserver.data.permission.Permission;
-import de.marcschuler.onyxserver.data.permission.PermissionType;
 import de.marcschuler.onyxserver.error.webclient.PermissionDeniedException;
 import de.marcschuler.onyxserver.webclient.WebClient;
 import lombok.extern.slf4j.Slf4j;
@@ -33,7 +32,7 @@ class PermissionServiceTest {
     void testNoPermission() {
         assertThrows(PermissionDeniedException.class, () -> {
             var client = new WebClient(null, null, new User());
-            permissionService.checkClientAccess(client, null, null, PermissionType.CHANNEL);
+            permissionService.checkClientAccess(client, null, null, Permission.CHANNEL);
         });
     }
 
@@ -41,7 +40,7 @@ class PermissionServiceTest {
     void testNoPermissionInChannel() {
         assertThrows(PermissionDeniedException.class, () -> {
             var client = new WebClient(null, null, new User());
-            permissionService.checkClientAccess(client, testService.sectionLobby(), testService.channelLobby(), PermissionType.CHANNEL);
+            permissionService.checkClientAccess(client, testService.sectionLobby(), testService.channelLobby(), Permission.CHANNEL);
         });
     }
 
@@ -55,7 +54,7 @@ class PermissionServiceTest {
     @Test
     void testAdminAccess() {
         var client = new WebClient(null, null, testService.userAdmin());
-        permissionService.checkClientAccess(client, null, null, PermissionType.CHANNEL_DELETE);
+        permissionService.checkClientAccess(client, null, null, Permission.CHANNEL_DELETE);
     }
 
     @Test
@@ -66,7 +65,7 @@ class PermissionServiceTest {
         var client = new WebClient(null, null, user);
 
         assertThrows(PermissionDeniedException.class, () ->
-                permissionService.checkClientAccess(client, null, null, PermissionType.CHANNEL));
+                permissionService.checkClientAccess(client, null, null, Permission.CHANNEL));
     }
 
     @Test
@@ -77,7 +76,7 @@ class PermissionServiceTest {
         var client = new WebClient(null, null, user);
 
         assertThrows(PermissionDeniedException.class, () ->
-                permissionService.checkClientAccess(client, null, null, PermissionType.CHANNEL));
+                permissionService.checkClientAccess(client, null, null, Permission.CHANNEL));
     }
 
     @Test
@@ -90,12 +89,12 @@ class PermissionServiceTest {
 
         var permission = new Permission();
         permission.setInverted(true);
-        permission.setPermissions(Set.of(PermissionType.CHANNEL));
+        permission.setPermissions(Set.of(Permission.CHANNEL));
         group.setPermissions(List.of(permission));
         user.setGroups(Set.of(group));
 
         assertThrows(PermissionDeniedException.class, () ->
-                permissionService.checkAccess(user, null, null, PermissionType.CHANNEL));
+                permissionService.verifyAccess(user, null, null, Permission.CHANNEL));
     }
 
     @Test
@@ -109,16 +108,16 @@ class PermissionServiceTest {
         var lobbySection = testService.sectionLobby();
         var permission = new Permission();
         permission.setInverted(false);
-        permission.setPermissions(Set.of(PermissionType.CHANNEL));
+        permission.setPermissions(Set.of(Permission.CHANNEL));
         permission.setLimitedToSection(Set.of(lobbySection));
         group.setPermissions(List.of(permission));
         user.setGroups(Set.of(group));
 
-        permissionService.checkAccess(user, lobbySection, testService.channelLobby(), PermissionType.CHANNEL);
+        permissionService.verifyAccess(user, lobbySection, testService.channelLobby(), Permission.CHANNEL);
 
         var talkSection = testService.sectionTalk();
         assertThrows(PermissionDeniedException.class, () ->
-                permissionService.checkAccess(user, talkSection, testService.sectionTalk().getChannels().getFirst(), PermissionType.CHANNEL));
+                permissionService.verifyAccess(user, talkSection, testService.sectionTalk().getChannels().getFirst(), Permission.CHANNEL));
     }
 
     @Test
@@ -130,19 +129,19 @@ class PermissionServiceTest {
         denyGroup.setPriority(0);
         var denyPermission = new Permission();
         denyPermission.setInverted(true);
-        denyPermission.setPermissions(Set.of(PermissionType.CHANNEL));
+        denyPermission.setPermissions(Set.of(Permission.CHANNEL));
         denyGroup.setPermissions(List.of(denyPermission));
 
         var allowGroup = new Group();
         allowGroup.setPriority(100);
         var allowPermission = new Permission();
         allowPermission.setInverted(false);
-        allowPermission.setPermissions(Set.of(PermissionType.CHANNEL));
+        allowPermission.setPermissions(Set.of(Permission.CHANNEL));
         allowGroup.setPermissions(List.of(allowPermission));
 
         user.setGroups(new HashSet<>(List.of(allowGroup, denyGroup)));
 
-        permissionService.checkAccess(user, null, null, PermissionType.CHANNEL);
+        permissionService.verifyAccess(user, null, null, Permission.CHANNEL);
     }
 
 }

@@ -63,7 +63,7 @@ class UserServiceTest {
         var multipartFile = new MockMultipartFile(
                 "file", "avatar.png", "image/png",
                 new ByteArrayInputStream("fake-avatar-data".getBytes()));
-        var file = fileService.uploadFile(multipartFile);
+        var file = fileService.uploadFile(multipartFile, null);
 
         userService.setUserAvatar(user, file);
 

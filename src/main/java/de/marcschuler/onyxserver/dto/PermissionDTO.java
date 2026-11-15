@@ -1,6 +1,6 @@
 package de.marcschuler.onyxserver.dto;
 
-import de.marcschuler.onyxserver.data.permission.PermissionType;
+import de.marcschuler.onyxserver.data.permission.Permission;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -19,7 +19,7 @@ public class PermissionDTO {
     private UUID id;
 
     @NotNull
-    private List<PermissionType> permissions;
+    private List<Permission> permissions;
     @NotNull
     private boolean inverted;
     private List<UUID> limitedToSection;

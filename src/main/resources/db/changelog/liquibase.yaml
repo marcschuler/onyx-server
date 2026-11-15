@@ -8,3 +8,6 @@ databaseChangeLog:
   # part 3: message reactions
   - include:
       file: db/changelog/003_v0.1.0_message-reactions.yaml
+  # part 4: file owner
+  - include:
+      file: db/changelog/004_v0.1.0_file-owner.yaml

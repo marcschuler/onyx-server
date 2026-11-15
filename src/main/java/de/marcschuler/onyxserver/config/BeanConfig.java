@@ -1,6 +1,7 @@
 package de.marcschuler.onyxserver.config;
 
 import de.marcschuler.onyxserver.dto.SignedContent;
+import de.marcschuler.onyxserver.service.PreviewCachedStorageService;
 import de.marcschuler.onyxserver.service.StorageService;
 import de.marcschuler.onyxserver.webclient.messages.MessageBody;
 import jakarta.annotation.PostConstruct;
@@ -38,17 +39,19 @@ public class BeanConfig {
 
 
     @Bean
-    public StorageService storageService(
+    public PreviewCachedStorageService storageService(
             @Value("${onyx.storage.files.files}") Path basePath,
             @Value("${onyx.storage.files.cache}") Path cacheBasePath){
-        return new StorageService(basePath,cacheBasePath);
+        return new PreviewCachedStorageService(basePath, true, cacheBasePath);
     }
 
+    /**
+     * Steam data (e.g. game icons) can be downloaded again at any time, so it is not persistent
+     */
     @Bean(name = "integrationStorageService")
     public StorageService integrationStorageService(
-            @Value("${onyx.storage.integration-steam.files}") Path basePath,
-            @Value("${onyx.storage.integration-steam.cache}") Path cacheBasePath){
-        return new StorageService(basePath,cacheBasePath);
+            @Value("${onyx.storage.integration-steam.files}") Path basePath){
+        return new StorageService(basePath, false);
     }
 
     @Bean

@@ -56,7 +56,7 @@ class GroupServiceTest {
         dto.setDescription(group.getDescription());
         dto.setPriority(group.getPriority());
         dto.setDefaultForNewUsers(group.isDefaultForNewUsers());
-        dto.setLabel(group.isLabel());
+        dto.setLabel(group.isLabeled());
 
         groupService.edit(group, dto);
 

@@ -61,7 +61,7 @@ public class ErrorHandler {
     @ExceptionHandler(PermissionDeniedException.class)
     public ResponseEntity<ProblemDetail> handlePermissionDenied(PermissionDeniedException ex) {
         log.error("Permission denied for user request", ex);
-        return buildResponse(HttpStatus.FORBIDDEN, ex.getMessage(),"Could not execute action '" + ex.getPermissionType() + "'");
+        return buildResponse(HttpStatus.FORBIDDEN, ex.getMessage(),"Could not execute action '" + ex.getPermission() + "'");
     }
 
 

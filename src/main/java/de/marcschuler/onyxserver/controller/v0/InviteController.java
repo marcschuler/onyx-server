@@ -1,6 +1,6 @@
 package de.marcschuler.onyxserver.controller.v0;
 
-import de.marcschuler.onyxserver.data.permission.PermissionType;
+import de.marcschuler.onyxserver.data.permission.Permission;
 import de.marcschuler.onyxserver.dto.data.InviteDTO;
 import de.marcschuler.onyxserver.mapper.InviteMapper;
 import de.marcschuler.onyxserver.service.InviteService;
@@ -35,7 +35,7 @@ public class InviteController {
 
     @PostMapping("{serverId}/invites")
     public InviteDTO create(@PathVariable UUID serverId, @RequestBody InviteDTO inviteDTO) {
-        permissionService.checkControllerAccess(null, PermissionType.SERVER_INVITE);
+        permissionService.checkControllerAccess(null, Permission.SERVER_INVITE);
 
         var server = serverService.get(serverId).orElseThrow();
         var invite = inviteService.create(inviteDTO,server);
@@ -44,7 +44,7 @@ public class InviteController {
 
     @PutMapping("{serverId}/invites/{inviteId}")
     public InviteDTO edit(@PathVariable UUID serverId, @PathVariable String inviteId, @RequestBody InviteDTO inviteDTO) {
-        permissionService.checkControllerAccess(null, PermissionType.SERVER_INVITE);
+        permissionService.checkControllerAccess(null, Permission.SERVER_INVITE);
 
         serverService.get(serverId).orElseThrow();
         var invite = inviteService.get(inviteId).orElseThrow();
@@ -54,7 +54,7 @@ public class InviteController {
 
     @DeleteMapping("{serverId}/invites/{inviteId}")
     public void delete(@PathVariable UUID serverId, @PathVariable String inviteId) {
-        permissionService.checkControllerAccess(null, PermissionType.SERVER_INVITE);
+        permissionService.checkControllerAccess(null, Permission.SERVER_INVITE);
 
         var server = serverService.get(serverId).orElseThrow();
         var invite = inviteService.get(inviteId).orElseThrow();

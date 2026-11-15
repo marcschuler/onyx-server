@@ -2,7 +2,7 @@ package de.marcschuler.onyxserver.webclient.handler;
 
 import de.marcschuler.onyxserver.data.Channel;
 import de.marcschuler.onyxserver.data.User;
-import de.marcschuler.onyxserver.data.permission.PermissionType;
+import de.marcschuler.onyxserver.data.permission.Permission;
 import de.marcschuler.onyxserver.service.ChannelService;
 import de.marcschuler.onyxserver.service.PermissionService;
 import de.marcschuler.onyxserver.service.websocket.WebSocketConnectionService;
@@ -61,7 +61,7 @@ class ClientHandlerTest {
 
         clientHandler.onChannelJoinRequest(message);
 
-        verify(permissionService).checkClientAccess(client, channel, PermissionType.CHANNEL_JOIN);
+        verify(permissionService).checkClientAccess(client, channel, Permission.CHANNEL_JOIN);
         assertEquals(channel, client.getChannel());
     }
 

@@ -1,20 +1,20 @@
 package de.marcschuler.onyxserver.error.webclient;
 
-import de.marcschuler.onyxserver.data.permission.PermissionType;
+import de.marcschuler.onyxserver.data.permission.Permission;
 import lombok.Getter;
 
 public class PermissionDeniedException extends RuntimeException {
 
     @Getter
-    private final PermissionType permissionType;
+    private final Permission permission;
 
-    public PermissionDeniedException(String message, PermissionType permissionType) {
+    public PermissionDeniedException(String message, Permission permission) {
         super(message);
-        this.permissionType = permissionType;
+        this.permission = permission;
     }
 
-    public PermissionDeniedException(String message, PermissionType permissionType, Throwable cause) {
+    public PermissionDeniedException(String message, Permission permission, Throwable cause) {
         super(message, cause);
-        this.permissionType = permissionType;
+        this.permission = permission;
     }
 }

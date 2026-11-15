@@ -37,7 +37,6 @@ springdoc:
 
 onyx:
   auth:
-    # comma-separated list of hostnames clients may sign challenges for
     server: http://localhost:8080
     expire-login: 1m
     jwt:
@@ -55,6 +54,11 @@ onyx:
   game-integration:
     steam:
       scheduler: 0 * * * * *
+  housekeeping:
+    # how often the housekeeping runs
+    interval: 1h
+    # files that are not used anywhere are deleted once they are older than this (e.g. uploads that were never sent)
+    unused-files-after: 24h
 
 webrtc:
   config:

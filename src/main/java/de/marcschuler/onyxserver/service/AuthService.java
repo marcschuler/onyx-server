@@ -94,7 +94,7 @@ public class AuthService {
         webSocketConnectionService.clients()
                 .forEach(client -> {
                     try {
-                        @SuppressWarnings("DataFlowIssue") var jwt = createJWT(client.getUser());
+                        var jwt = createJWT(client.getUser());
                         client.send(new JwtTokenEvent(jwt));
                     } catch (JOSEException e) {
                         log.error("Could not send message to client", e);

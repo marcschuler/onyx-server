@@ -1,7 +1,7 @@
 package de.marcschuler.onyxserver.webclient.handler;
 
 import de.marcschuler.onyxserver.data.Channel;
-import de.marcschuler.onyxserver.data.permission.PermissionType;
+import de.marcschuler.onyxserver.data.permission.Permission;
 import de.marcschuler.onyxserver.error.webclient.PermissionDeniedException;
 import de.marcschuler.onyxserver.service.ChannelService;
 import de.marcschuler.onyxserver.service.PermissionService;
@@ -30,7 +30,7 @@ public class ClientHandler {
         if (wantedChannel.getVoiceMode() == Channel.VoiceMode.NONE)
             throw new PermissionDeniedException("Channel has no voice mode", null);
 
-        permissionService.checkClientAccess(event.client(), wantedChannel, PermissionType.CHANNEL_JOIN);
+        permissionService.checkClientAccess(event.client(), wantedChannel, Permission.CHANNEL_JOIN);
 
         event.client().joinChannel(wantedChannel);
     }

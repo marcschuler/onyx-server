@@ -1,7 +1,7 @@
 package de.marcschuler.onyxserver.controller.v0;
 
 import de.marcschuler.onyxserver.config.SecurityConfig;
-import de.marcschuler.onyxserver.data.permission.PermissionType;
+import de.marcschuler.onyxserver.data.permission.Permission;
 import de.marcschuler.onyxserver.dto.data.MessageDTO;
 import de.marcschuler.onyxserver.dto.data.message.MessageCreationDTO;
 import de.marcschuler.onyxserver.dto.data.message.MessageReactionDTO;
@@ -40,7 +40,7 @@ public class ChatController {
         var chat = chatService.chatById(id).orElseThrow();
 
         var channel = channelService.getByChat(chat);
-        channel.ifPresent(c -> permissionService.checkControllerAccess(c, PermissionType.CHANNEL_CHAT_READ));
+        channel.ifPresent(c -> permissionService.checkControllerAccess(c, Permission.CHANNEL_MESSAGE_READ));
 
         return chatService.page(chat, page)
                 .map(messageMapper::mapToDTO);
@@ -51,7 +51,7 @@ public class ChatController {
         var chat = chatService.chatById(id).orElseThrow();
 
         var channel = channelService.getByChat(chat);
-        channel.ifPresent(c -> permissionService.checkControllerAccess(c, PermissionType.CHANNEL_CHAT_READ));
+        channel.ifPresent(c -> permissionService.checkControllerAccess(c, Permission.CHANNEL_MESSAGE_READ));
 
         var count = chatService.countMessages(chat);
         var lastPage = (int) Math.max(0, (count - 1) / size);
@@ -65,7 +65,7 @@ public class ChatController {
         var chat = chatService.chatById(id).orElseThrow();
 
         var channel = channelService.getByChat(chat);
-        channel.ifPresent(c -> permissionService.checkControllerAccess(c, PermissionType.CHANNEL_CHAT_CREATE));
+        channel.ifPresent(c -> permissionService.checkControllerAccess(c, Permission.CHANNEL_MESSAGE_CREATE));
 
         var user = authUser.user();
         var m = chatService.createMessage(chat, user, message);
@@ -78,7 +78,7 @@ public class ChatController {
         var message = chat.getMessages().stream().filter(m -> m.getId().equals(messageId)).findAny().orElseThrow();
 
         if (!message.getUser().getId().equals(authUser.user().getId())) //when deleting messages from other users we need the permission
-            permissionService.checkControllerAccess(null, PermissionType.CHANNEL_CHAT_DELETE);
+            permissionService.checkControllerAccess(null, Permission.CHANNEL_MESSAGE_DELETE);
 
         chatService.deleteMessage(chat, message);
     }
@@ -88,7 +88,7 @@ public class ChatController {
     public MessageReactionDTO addReaction(@PathVariable UUID id, @PathVariable UUID messageId, @RequestParam String emoji, @AuthenticationPrincipal SecurityConfig.AuthenticatedUser authUser) {
         var chat = chatService.chatById(id).orElseThrow();
         channelService.getByChat(chat)
-                .ifPresent(c -> permissionService.checkControllerAccess(c, PermissionType.CHANNEL_CHAT_CREATE));
+                .ifPresent(c -> permissionService.checkControllerAccess(c, Permission.CHANNEL_MESSAGE_CREATE));
 
         var message = chatService.messageById(messageId)
                 .filter(m -> m.getChat().getId().equals(chat.getId()))
@@ -103,7 +103,7 @@ public class ChatController {
     public void removeReaction(@PathVariable UUID id, @PathVariable UUID messageId, @RequestParam String emoji, @AuthenticationPrincipal SecurityConfig.AuthenticatedUser authUser) {
         var chat = chatService.chatById(id).orElseThrow();
         channelService.getByChat(chat)
-                .ifPresent(c -> permissionService.checkControllerAccess(c, PermissionType.CHANNEL_CHAT_READ));
+                .ifPresent(c -> permissionService.checkControllerAccess(c, Permission.CHANNEL_MESSAGE_READ));
 
         var message = chatService.messageById(messageId)
                 .filter(m -> m.getChat().getId().equals(chat.getId()))

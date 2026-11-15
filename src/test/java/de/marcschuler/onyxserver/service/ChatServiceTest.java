@@ -2,6 +2,8 @@ package de.marcschuler.onyxserver.service;
 
 import de.marcschuler.onyxserver.OnyxTest;
 import de.marcschuler.onyxserver.TestService;
+import de.marcschuler.onyxserver.data.file.File;
+import de.marcschuler.onyxserver.data.file.FileScope;
 import de.marcschuler.onyxserver.data.message.FileMessageContent;
 import de.marcschuler.onyxserver.data.message.MarkdownMessageContent;
 import de.marcschuler.onyxserver.dto.data.FileDTO;
@@ -10,6 +12,7 @@ import de.marcschuler.onyxserver.dto.data.message.FileMessageContentDTO;
 import de.marcschuler.onyxserver.dto.data.message.MarkdownMessageContentDTO;
 import de.marcschuler.onyxserver.dto.data.message.MessageContentDTO;
 import de.marcschuler.onyxserver.dto.data.message.MessageCreationDTO;
+import de.marcschuler.onyxserver.error.InvalidMessageException;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -46,7 +49,8 @@ class ChatServiceTest {
     @Test
     void testCreateInvalidMessageType() {
         var dto = new NotExistingMessageContentDTO();
-        assertThrows(IllegalStateException.class, () -> chatService.createMessageContent(dto));
+        var user = testService.userAdmin();
+        assertThrows(IllegalStateException.class, () -> chatService.createMessageContent(dto, user, FileScope.SERVER, null));
     }
 
     @Test
@@ -57,8 +61,65 @@ class ChatServiceTest {
         var multipartFile = new MockMultipartFile(
                 "file", "test.txt", "text/plain",
                 new ByteArrayInputStream("Hello, World!".getBytes()));
-        var file = fileService.uploadFile(multipartFile);
+        var file = fileService.uploadFile(multipartFile, user);
 
+        var markdownContent = new MarkdownMessageContentDTO();
+        markdownContent.setText("Hello **World**!");
+
+        var creationDto = new MessageCreationDTO();
+        creationDto.setContent(List.of(markdownContent, fileContent(file)));
+
+        var message = chatService.createMessage(chat, user, creationDto);
+        assertNotNull(message.getId());
+        assertEquals(2, message.getContent().size());
+
+        var markdownPart = (MarkdownMessageContent) message.getContent().get(0);
+        assertEquals("Hello **World**!", markdownPart.getText());
+
+        var filePart = (FileMessageContent) message.getContent().get(1);
+        assertEquals(file.getId(), filePart.getFile().getId());
+
+        var attached = fileService.get(file.getId()).orElseThrow();
+        assertEquals(FileScope.CHAT, attached.getScope(), "file is attached to the chat");
+        assertEquals(chat.getId(), attached.getChat().getId());
+    }
+
+    @Test
+    void createMessageWithFileOfOtherUserFails() throws Exception {
+        var chat = testService.channelLobby().getChat();
+        var file = fileService.uploadFile(new MockMultipartFile(
+                "file", "foreign.txt", "text/plain", "not yours".getBytes()), testService.userUser());
+
+        var creationDto = new MessageCreationDTO();
+        creationDto.setContent(List.of(fileContent(file)));
+
+        var admin = testService.userAdmin();
+        assertThrows(InvalidMessageException.class, () -> chatService.createMessage(chat, admin, creationDto));
+        assertEquals(FileScope.UNATTACHED, fileService.get(file.getId()).orElseThrow().getScope());
+    }
+
+    @Test
+    void rejectedMessageDoesNotAttachFile() throws Exception {
+        var chat = testService.channelLobby().getChat();
+        var user = testService.userAdmin();
+        var file = fileService.uploadFile(new MockMultipartFile(
+                "file", "retry.txt", "text/plain", "send me again".getBytes()), user);
+
+        var emptyText = new MarkdownMessageContentDTO();
+        emptyText.setText("   ");
+        var invalid = new MessageCreationDTO();
+        invalid.setContent(List.of(fileContent(file), emptyText));
+        assertThrows(InvalidMessageException.class, () -> chatService.createMessage(chat, user, invalid));
+        assertEquals(FileScope.UNATTACHED, fileService.get(file.getId()).orElseThrow().getScope(),
+                "the file is not attached by a rejected message");
+
+        // so the file can still be sent
+        var valid = new MessageCreationDTO();
+        valid.setContent(List.of(fileContent(file)));
+        assertDoesNotThrow(() -> chatService.createMessage(chat, user, valid));
+    }
+
+    private static FileMessageContentDTO fileContent(File file) {
         var hashDto = new HashDTO();
         hashDto.setType(file.getHash().getType());
         hashDto.setHash(file.getHash().getHash());
@@ -71,24 +132,9 @@ class ChatServiceTest {
         fileDto.setCreated(file.getCreated());
         fileDto.setSize(file.getSize());
 
-        var markdownContent = new MarkdownMessageContentDTO();
-        markdownContent.setText("Hello **World**!");
-
         var fileContent = new FileMessageContentDTO();
         fileContent.setFile(fileDto);
-
-        var creationDto = new MessageCreationDTO();
-        creationDto.setContent(List.of(markdownContent, fileContent));
-
-        var message = chatService.createMessage(chat, user, creationDto);
-        assertNotNull(message.getId());
-        assertEquals(2, message.getContent().size());
-
-        var markdownPart = (MarkdownMessageContent) message.getContent().get(0);
-        assertEquals("Hello **World**!", markdownPart.getText());
-
-        var filePart = (FileMessageContent) message.getContent().get(1);
-        assertEquals(file.getId(), filePart.getFile().getId());
+        return fileContent;
     }
 
     @Test

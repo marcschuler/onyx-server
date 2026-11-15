@@ -26,6 +26,9 @@ public class Section {
     @Size(max = 32)
     private String password;
 
+    @ManyToMany(fetch = FetchType.EAGER)
+    private List<Tag> tags = new ArrayList<>();
+
     @OneToMany(
             cascade = CascadeType.ALL,
              fetch = FetchType.EAGER
@@ -34,7 +37,7 @@ public class Section {
     @OrderColumn(name = "channel_order")
     private List<Channel> channels = new ArrayList<>();
 
-    @ManyToOne
+    @ManyToOne(optional = false)
     @ToString.Exclude
     @JsonIgnore
     @JoinColumn(name = "server_id", insertable = false, updatable = false)

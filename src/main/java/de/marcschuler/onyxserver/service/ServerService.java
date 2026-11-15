@@ -1,7 +1,9 @@
 package de.marcschuler.onyxserver.service;
 
 import de.marcschuler.onyxserver.data.Server;
+import de.marcschuler.onyxserver.data.User;
 import de.marcschuler.onyxserver.data.file.File;
+import de.marcschuler.onyxserver.data.file.FileScope;
 import de.marcschuler.onyxserver.data.message.MessageReaction;
 import de.marcschuler.onyxserver.dto.data.ServerDTO;
 import de.marcschuler.onyxserver.error.InvalidMessageException;
@@ -14,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -50,12 +53,19 @@ public class ServerService {
         return serverRepository.findById(serverId);
     }
 
-    public Server update(Server server, ServerDTO serverDto) {
+    /**
+     * Updates the server. New files in the description must be uploaded by the actor and are taken over by the server,
+     * so they do not belong to any user anymore. Runs in one transaction, so a rejected update does not attach any files.
+     *
+     * @param actor the user editing the server
+     */
+    @Transactional
+    public Server update(Server server, ServerDTO serverDto, User actor) {
         server.setName(serverDto.getName());
         if (serverDto.getDescription() != null) {
             server.getDescription().clear();
             serverDto.getDescription().stream()
-                    .map(chatService::createMessageContent)
+                    .map(c -> chatService.createMessageContent(c, actor, FileScope.SERVER, null))
                     .forEach(s -> server.getDescription().add(s));
         } else {
             server.getDescription().clear();

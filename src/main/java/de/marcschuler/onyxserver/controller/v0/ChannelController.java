@@ -1,6 +1,6 @@
 package de.marcschuler.onyxserver.controller.v0;
 
-import de.marcschuler.onyxserver.data.permission.PermissionType;
+import de.marcschuler.onyxserver.data.permission.Permission;
 import de.marcschuler.onyxserver.dto.ChannelCreateDTO;
 import de.marcschuler.onyxserver.dto.data.ChannelDTO;
 import de.marcschuler.onyxserver.mapper.ServerMapper;
@@ -35,7 +35,7 @@ public class ChannelController implements OrderableController {
     @PostMapping
     public ChannelDTO create(@RequestBody ChannelCreateDTO channelCreateDTO) {
         var section = sectionService.get(channelCreateDTO.getSectionId()).orElseThrow();
-        permissionService.checkControllerAccess(section, null, PermissionType.SECTION_CHANNEL_CREATE);
+        permissionService.checkControllerAccess(section, null, Permission.SECTION_CHANNEL_CREATE);
 
         var channel = channelService.create(channelCreateDTO.getName(), section);
         return serverMapper.mapToDTO(channel);
@@ -45,7 +45,7 @@ public class ChannelController implements OrderableController {
     public ChannelDTO edit(@PathVariable UUID id, @RequestBody ChannelDTO channelDTO) {
         var channel = channelService.get(id).orElseThrow();
 
-        permissionService.checkControllerAccess(channel, PermissionType.CHANNEL_EDIT);
+        permissionService.checkControllerAccess(channel, Permission.CHANNEL_EDIT);
 
         channelService.edit(channel, channelDTO);
         return serverMapper.mapToDTO(channel);
@@ -55,7 +55,7 @@ public class ChannelController implements OrderableController {
     public void order(UUID id, int newOrder) {
         var channel = channelService.get(id).orElseThrow();
 
-        permissionService.checkControllerAccess(channel, PermissionType.SECTION_CHANNEL_ORDER);
+        permissionService.checkControllerAccess(channel, Permission.SECTION_CHANNEL_ORDER);
 
         channelService.order(channel, newOrder);
     }
@@ -66,10 +66,10 @@ public class ChannelController implements OrderableController {
         var newSection = sectionService.get(newParentId).orElseThrow();
 
         // Check both old and new section for move permissions
-        permissionService.checkControllerAccess(channel.getSection(),channel, PermissionType.SECTION_CHANNEL_MOVE);
-        permissionService.checkControllerAccess(newSection, channel,PermissionType.SECTION_CHANNEL_MOVE);
+        permissionService.checkControllerAccess(channel.getSection(), null, Permission.SECTION_CHANNEL_MOVE);
+        permissionService.checkControllerAccess(newSection, null, Permission.SECTION_CHANNEL_MOVE);
 
-        permissionService.checkControllerAccess(channel, PermissionType.CHANNEL_EDIT);
+        permissionService.checkControllerAccess(channel, Permission.CHANNEL_EDIT);
 
         channelService.move(channel, newSection, newOrder);
     }
@@ -78,7 +78,7 @@ public class ChannelController implements OrderableController {
     public void delete(@PathVariable UUID id) {
         var channel = channelService.get(id).orElseThrow();
 
-        permissionService.checkControllerAccess(channel, PermissionType.CHANNEL_DELETE);
+        permissionService.checkControllerAccess(channel, Permission.CHANNEL_DELETE);
 
         channelService.delete(channel);
     }

@@ -3,7 +3,6 @@ package de.marcschuler.onyxserver.mapper;
 import de.marcschuler.onyxserver.data.Channel;
 import de.marcschuler.onyxserver.data.Group;
 import de.marcschuler.onyxserver.data.Section;
-import de.marcschuler.onyxserver.data.permission.Permission;
 import de.marcschuler.onyxserver.dto.GroupCreateDTO;
 import de.marcschuler.onyxserver.dto.PermissionDTO;
 import de.marcschuler.onyxserver.dto.data.GroupDTO;
@@ -29,12 +28,15 @@ public abstract class GroupMapper {
 
     public abstract List<GroupDTO> mapToDTO(Set<Group> groups);
 
+    // files can only be attached through an upload, never by referencing an existing file in a DTO
     @Mapping(target = "permissions", qualifiedByName = "permissionFromDTO")
+    @Mapping(target = "icon", ignore = true)
     public abstract Group mapFromDTO(GroupDTO groupDTO);
 
     public abstract Group mapFromDTO(GroupCreateDTO groupCreateDTO);
 
     @Mapping(target = "permissions", qualifiedByName = "permissionFromDTO")
+    @Mapping(target = "icon", ignore = true)
     public abstract Group update(@MappingTarget Group group, GroupDTO groupDTO);
 
     // Single item — Named here, MapStruct auto-iterates for the List

@@ -1,6 +1,6 @@
 package de.marcschuler.onyxserver.controller.v0;
 
-import de.marcschuler.onyxserver.data.permission.PermissionType;
+import de.marcschuler.onyxserver.data.permission.Permission;
 import de.marcschuler.onyxserver.dto.SectionCreateDTO;
 import de.marcschuler.onyxserver.dto.data.SectionDTO;
 import de.marcschuler.onyxserver.mapper.ServerMapper;
@@ -32,7 +32,7 @@ public class SectionController implements OrderableController {
 
     @PostMapping
     public SectionDTO create(@RequestBody SectionCreateDTO sectionCreateDTO) {
-        permissionService.checkControllerAccess(null,null, PermissionType.SERVER_SECTION_CREATE);
+        permissionService.checkControllerAccess(null,null, Permission.SERVER_SECTION_CREATE);
 
         var server = serverService.defaultServer();
         return serverMapper.mapToDTO(sectionService.create(server, sectionCreateDTO));
@@ -41,14 +41,14 @@ public class SectionController implements OrderableController {
     @PutMapping("{sectionId}")
     public SectionDTO edit(@RequestBody SectionDTO sectionDto, @PathVariable UUID sectionId) {
         var section = sectionService.findById(sectionId).orElseThrow();
-        permissionService.checkControllerAccess(section,null, PermissionType.SECTION_EDIT);
+        permissionService.checkControllerAccess(section,null, Permission.SECTION_EDIT);
         sectionService.update(section, sectionDto);
         return serverMapper.mapToDTO(section);
     }
 
     @Override
     public void order(UUID id, int newOrder) {
-        permissionService.checkControllerAccess(null,null, PermissionType.SERVER_SECTION_MOVE);
+        permissionService.checkControllerAccess(null,null, Permission.SERVER_SECTION_MOVE);
 
         var section = sectionService.get(id).orElseThrow();
         sectionService.order(section, newOrder);
@@ -58,7 +58,7 @@ public class SectionController implements OrderableController {
     public void delete(@PathVariable UUID sectionId) {
         var section = sectionService.get(sectionId).orElseThrow();
 
-        permissionService.checkControllerAccess(section,null, PermissionType.SECTION_DELETE);
+        permissionService.checkControllerAccess(section,null, Permission.SECTION_DELETE);
 
         sectionService.delete(section);
     }

@@ -129,7 +129,7 @@ public class WebSocketConnectionService extends TextWebSocketHandler {
         } catch (PermissionDeniedException e) {
             log.info("User did not have permission to {}: {}", e.getMessage(), e.getMessage());
             log.debug("Exception was", e);
-            client.send(new NoPermissionMessage(e.getPermissionType(), null));
+            client.send(new NoPermissionMessage(e.getPermission(), null));
         } catch (ClientKickException e) {
             log.info("Kicking client. Reason: {}", e.getMessage());
             log.debug("Exception was", e);

@@ -134,6 +134,19 @@ class UserControllerTest {
                 .body(byte[].class);
         assertNotNull(avatar);
         assertTrue(avatar.length > 0);
+
+        // avatars are visible to every user, but not without login
+        var download = restClient.get()
+                .uri("/v0/storage/{fileId}/download", file.getId())
+                .retrieve()
+                .body(byte[].class);
+        assertArrayEquals("fake-avatar-data".getBytes(), download);
+        var anonymous = RestClient.create("http://localhost:" + port);
+        var ex = assertThrows(HttpClientErrorException.class, () -> anonymous.get()
+                .uri("/v0/user/{id}/avatar", TestService.USER_ADMIN_ID)
+                .retrieve()
+                .toBodilessEntity());
+        assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
     }
 
     @Test

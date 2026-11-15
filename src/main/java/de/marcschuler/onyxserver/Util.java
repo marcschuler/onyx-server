@@ -4,6 +4,7 @@ import org.apache.commons.lang3.RandomStringUtils;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
+import java.util.Optional;
 
 public class Util {
 
@@ -39,7 +40,15 @@ public class Util {
         list.add(newOrder, obj);
     }
 
-    public static String randomCode(int length){
-       return RandomStringUtils.secureStrong().nextAlphanumeric(length);
+    public static String randomCode(int length) {
+        return RandomStringUtils.secureStrong().nextAlphanumeric(length);
+    }
+
+    public static final <T> Optional<T> firstOptional(Optional<T>... optionals) {
+        for (var optional : optionals) {
+            if (optional.isPresent())
+                return optional;
+        }
+        return Optional.empty();
     }
 }

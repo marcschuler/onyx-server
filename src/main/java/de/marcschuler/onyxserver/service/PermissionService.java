@@ -1,13 +1,17 @@
 package de.marcschuler.onyxserver.service;
 
+import de.marcschuler.onyxserver.config.LimitConfig;
 import de.marcschuler.onyxserver.config.SecurityConfig;
 import de.marcschuler.onyxserver.data.*;
+import de.marcschuler.onyxserver.data.permission.ResourceLimit;
 import de.marcschuler.onyxserver.data.permission.PermissionOverwrite;
 import de.marcschuler.onyxserver.data.permission.Permission;
 import de.marcschuler.onyxserver.data.permission.PermissionScope;
 import de.marcschuler.onyxserver.data.permission.PermissionSubject;
 import de.marcschuler.onyxserver.error.webclient.PermissionDeniedException;
 import de.marcschuler.onyxserver.repository.PermissionOverwriteRepository;
+import de.marcschuler.onyxserver.repository.ServerRepository;
+import de.marcschuler.onyxserver.repository.UserRepository;
 import de.marcschuler.onyxserver.webclient.WebClient;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
@@ -26,9 +30,19 @@ import java.util.function.Predicate;
 public class PermissionService {
 
     private final PermissionOverwriteRepository permissionOverwriteRepository;
+    private final LimitConfig limitConfig;
+    private final UserRepository userRepository;
+    // not ServerService: ServerService → ChatService → FileService → PermissionService would be a dependency cycle
+    private final ServerRepository serverRepository;
 
 
+    /**
+     * @param type the permission to check. Must be a leaf (the most specific permission for the action)
+     * @throws IllegalArgumentException if {@code type} is not a leaf
+     */
     public void verifyAccess(@NotNull User user, @NotNull Server server, @Nullable Section section, @Nullable Channel channel, Permission type) {
+        if (!type.isLeaf())
+            throw new IllegalArgumentException("Only the most specific permission can be checked, " + type + " has children");
         if (channel != null && section == null)
             throw new IllegalStateException("section cannot be null while channel is null");
         if (channel != null && !section.getId().equals(channel.getSection().getId()))
@@ -44,24 +58,71 @@ public class PermissionService {
 
         var overwrites = buildOverwriteList(user, server, section, channel);
 
-        // administrators skip everything else, including CHANNEL_VIEW
+        // administrators skip everything else, including prechecks
         if (isAdministrator(overwrites)) {
             log.trace("User {} is administrator, {} granted", user.getUsername(), type);
             return;
         }
 
-        // CHANNEL_VIEW is required for every other channel permission
-        if (channel != null && type.getRoot() == Permission.CHANNEL && type != Permission.CHANNEL_VIEW
-                && !isAllowed(overwrites, channel, Permission.CHANNEL_VIEW)) {
-            log.debug("User {} cannot view channel {}, {} denied", user.getUsername(), channel.getId(), type);
-            throw new PermissionDeniedException("Channel is not visible", Permission.CHANNEL_VIEW);
-        }
+        verifyAllowed(overwrites, user, section, channel, type);
+    }
+
+    /**
+     * Checks the prechecks of the permission first (recursively, see {@link Permission#getPrecheck()}), then the permission itself.
+     *
+     * @throws PermissionDeniedException for the first permission that is not allowed
+     */
+    private void verifyAllowed(List<PermissionOverwrite> overwrites, User user, @Nullable Section section, @Nullable Channel channel, Permission type) {
+        var precheck = type.getPrecheck();
+        if (precheck != null)
+            verifyAllowed(overwrites, user, section, channel, precheck);
 
         if (!isAllowed(overwrites, channel, type)) {
             log.debug("User {} denied {} (section {}, channel {})", user.getUsername(), type,
                     section != null ? section.getId() : null, channel != null ? channel.getId() : null);
             throw new PermissionDeniedException("Permission denied", type);
         }
+    }
+
+    /**
+     * Resolves a limit for a user, e.g. the maximum upload size in a channel.
+     * A limit only bounds an action: check the matching permission with {@link #verifyAccess} as well.
+     * <ul>
+     *     <li>administrators get the hard cap</li>
+     *     <li>otherwise the latest step that sets the limit decides; within a step the highest value wins</li>
+     *     <li>if no step sets it, the configured default applies</li>
+     *     <li>the result never exceeds the hard cap</li>
+     * </ul>
+     */
+    public long resolveLimit(@NonNull User user, @NonNull Server server, @Nullable Section section, @Nullable Channel channel, @NonNull ResourceLimit limit) {
+        var max = limitConfig.max(limit);
+        var overwrites = buildOverwriteList(user, server, section, channel);
+        if (isAdministrator(overwrites))
+            return max;
+
+        var value = findLimit(overwrites, channel, limit).orElse(limitConfig.defaultValue(limit));
+        return Math.min(value, max);
+    }
+
+    /**
+     * The value of the latest step that sets the limit (highest value within that step), if any step sets it.
+     *
+     * @param overwrites overwrites sorted latest step first (see {@link #buildOverwriteList})
+     */
+    protected OptionalLong findLimit(List<PermissionOverwrite> overwrites, @Nullable Channel channel, ResourceLimit limit) {
+        var order = PermissionOverwrite.evaluationOrder(channel);
+        PermissionOverwrite previous = null;
+        Long found = null;
+        for (var overwrite : overwrites) {
+            // a new step started and the previous step set the limit
+            if (found != null && order.compare(previous, overwrite) != 0)
+                break;
+            var value = overwrite.getLimits().get(limit);
+            if (value != null && (found == null || value > found))
+                found = value;
+            previous = overwrite;
+        }
+        return found != null ? OptionalLong.of(found) : OptionalLong.empty();
     }
 
     /**
@@ -104,7 +165,7 @@ public class PermissionService {
 
     /**
      * State of one overwrite for a permission. The most specific entry wins,
-     * e.g. deny CHANNEL_MESSAGE_WRITE beats allow CHANNEL in the same overwrite.
+     * e.g. deny CHANNEL_CHAT_WRITE beats allow CHANNEL in the same overwrite.
      */
     private OverwriteState evaluate(PermissionOverwrite overwrite, Permission type) {
         for (var current = type; current != null; current = current.getParent()) {
@@ -176,21 +237,30 @@ public class PermissionService {
             throw new PermissionDeniedException("Client is not authenticated", type);
 
         var principal = (SecurityConfig.AuthenticatedUser) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        verifyAccess(principal.user(), section.getServer(), section, channel, type);
+        verifyAccess(principal.user(), serverOf(section), section, channel, type);
     }
 
     /*
         Check Access for WebClients
      */
 
+    /**
+     * Checks a permission for the user of a client. The user is loaded fresh, so changed groups and bans apply right away.
+     *
+     * @param channel the channel, loaded by the caller (a client only keeps ids, see {@link WebClient})
+     */
     public void checkClientAccess(@NonNull WebClient webClient, @Nullable Channel channel, @NonNull Permission type) {
-        checkClientAccess(webClient, channel != null ? channel.getSection() : null, channel, type);
+        var user = userRepository.findById(webClient.getUserId())
+                .orElseThrow(() -> new PermissionDeniedException("User does not exist", type));
+        var section = channel != null ? channel.getSection() : null;
+        verifyAccess(user, serverOf(section), section, channel, type);
     }
 
-    void checkClientAccess(@NonNull WebClient webClient, @Nullable Section section, @Nullable Channel channel, @NonNull Permission type) {
-        if (webClient.getUser() == null)
-            throw new PermissionDeniedException("WebClient is not authenticated", type);
-        verifyAccess(webClient.getUser(), section.getServer(), section, channel, type);
+    /**
+     * The server of the section, or the only server for server-level checks
+     */
+    private Server serverOf(@Nullable Section section) {
+        return section != null ? section.getServer() : serverRepository.findAll().getFirst();
     }
 
     private enum OverwriteState {

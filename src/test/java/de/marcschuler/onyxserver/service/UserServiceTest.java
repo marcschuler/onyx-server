@@ -2,7 +2,6 @@ package de.marcschuler.onyxserver.service;
 
 import de.marcschuler.onyxserver.OnyxTest;
 import de.marcschuler.onyxserver.TestService;
-import de.marcschuler.onyxserver.data.Group;
 import de.marcschuler.onyxserver.service.websocket.WebSocketConnectionService;
 import de.marcschuler.onyxserver.webclient.messages.client.ClientChangeEvent;
 import org.junit.jupiter.api.Test;
@@ -72,14 +71,14 @@ class UserServiceTest {
     }
 
     @Test
-    void testRegisterUserGetsDefaultGroup() {
+    void testRegisterUser() {
         var keyPair = cryptoService.generateKeyPair();
         var user = userService.registerUser("newcomer", keyPair);
 
         assertNotNull(user.getId());
         assertEquals("newcomer", user.getUsername());
         assertFalse(user.isPendingAccess());
-        assertFalse(user.getGroups().isEmpty());
-        assertTrue(user.getGroups().stream().anyMatch(Group::isDefaultForNewUsers));
+        assertEquals(user.getId(), cryptoService.generateKeyId(keyPair));
+        assertTrue(userService.findById(user.getId()).isPresent(), "user is saved");
     }
 }

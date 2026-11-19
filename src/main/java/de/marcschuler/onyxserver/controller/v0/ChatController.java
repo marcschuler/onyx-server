@@ -39,8 +39,7 @@ public class ChatController {
     public Page<MessageDTO> messages(@PathVariable UUID id, Pageable page) {
         var chat = chatService.chatById(id).orElseThrow();
 
-        var channel = channelService.getByChat(chat);
-        channel.ifPresent(c -> permissionService.checkControllerAccess(c, Permission.CHANNEL_MESSAGE_READ));
+        permissionService.checkControllerAccess(channelService.getByChat(chat), Permission.CHANNEL_CHAT_READ);
 
         return chatService.page(chat, page)
                 .map(messageMapper::mapToDTO);
@@ -50,8 +49,7 @@ public class ChatController {
     public Page<MessageDTO> messagesLatest(@PathVariable UUID id, @RequestParam(defaultValue = "50") int size) {
         var chat = chatService.chatById(id).orElseThrow();
 
-        var channel = channelService.getByChat(chat);
-        channel.ifPresent(c -> permissionService.checkControllerAccess(c, Permission.CHANNEL_MESSAGE_READ));
+        permissionService.checkControllerAccess(channelService.getByChat(chat), Permission.CHANNEL_CHAT_READ);
 
         var count = chatService.countMessages(chat);
         var lastPage = (int) Math.max(0, (count - 1) / size);
@@ -64,8 +62,7 @@ public class ChatController {
     public MessageDTO message(@PathVariable UUID id, @RequestBody MessageCreationDTO message, @AuthenticationPrincipal SecurityConfig.AuthenticatedUser authUser) {
         var chat = chatService.chatById(id).orElseThrow();
 
-        var channel = channelService.getByChat(chat);
-        channel.ifPresent(c -> permissionService.checkControllerAccess(c, Permission.CHANNEL_MESSAGE_CREATE));
+        permissionService.checkControllerAccess(channelService.getByChat(chat), Permission.CHANNEL_CHAT_WRITE);
 
         var user = authUser.user();
         var m = chatService.createMessage(chat, user, message);
@@ -78,7 +75,7 @@ public class ChatController {
         var message = chat.getMessages().stream().filter(m -> m.getId().equals(messageId)).findAny().orElseThrow();
 
         if (!message.getUser().getId().equals(authUser.user().getId())) //when deleting messages from other users we need the permission
-            permissionService.checkControllerAccess(null, Permission.CHANNEL_MESSAGE_DELETE);
+            permissionService.checkControllerAccess(channelService.getByChat(chat), Permission.CHANNEL_CHAT_DELETE);
 
         chatService.deleteMessage(chat, message);
     }
@@ -87,8 +84,7 @@ public class ChatController {
     @Transactional
     public MessageReactionDTO addReaction(@PathVariable UUID id, @PathVariable UUID messageId, @RequestParam String emoji, @AuthenticationPrincipal SecurityConfig.AuthenticatedUser authUser) {
         var chat = chatService.chatById(id).orElseThrow();
-        channelService.getByChat(chat)
-                .ifPresent(c -> permissionService.checkControllerAccess(c, Permission.CHANNEL_MESSAGE_CREATE));
+        permissionService.checkControllerAccess(channelService.getByChat(chat), Permission.CHANNEL_CHAT_REACT);
 
         var message = chatService.messageById(messageId)
                 .filter(m -> m.getChat().getId().equals(chat.getId()))
@@ -102,8 +98,7 @@ public class ChatController {
     @Transactional
     public void removeReaction(@PathVariable UUID id, @PathVariable UUID messageId, @RequestParam String emoji, @AuthenticationPrincipal SecurityConfig.AuthenticatedUser authUser) {
         var chat = chatService.chatById(id).orElseThrow();
-        channelService.getByChat(chat)
-                .ifPresent(c -> permissionService.checkControllerAccess(c, Permission.CHANNEL_MESSAGE_READ));
+        permissionService.checkControllerAccess(channelService.getByChat(chat), Permission.CHANNEL_CHAT_READ);
 
         var message = chatService.messageById(messageId)
                 .filter(m -> m.getChat().getId().equals(chat.getId()))

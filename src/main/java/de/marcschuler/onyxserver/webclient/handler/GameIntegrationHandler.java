@@ -29,7 +29,7 @@ public class GameIntegrationHandler {
     public void onChannelJoinRequest(ClientMessage<GameIntegrationRequest> event) {
         var id = Optional.ofNullable(event.body().steamId64()).map(SteamID64::fromLong)
                         .orElse(null);
-        log.info("Client {} set SteamId64 to '{}'", event.client().getUser().getUsername(),id);
+        log.info("Client {} set SteamId64 to '{}'", event.client().getUserId(), id);
         event.client().getIntegration().setSteamId64(id);
     }
 }

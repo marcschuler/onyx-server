@@ -55,8 +55,7 @@ class GroupServiceTest {
         dto.setName("Renamed Group");
         dto.setDescription(group.getDescription());
         dto.setPriority(group.getPriority());
-        dto.setDefaultForNewUsers(group.isDefaultForNewUsers());
-        dto.setLabel(group.isLabeled());
+        dto.setLabeled(group.isLabeled());
 
         groupService.edit(group, dto);
 
@@ -78,12 +77,5 @@ class GroupServiceTest {
     void testAll() {
         var groups = groupService.all();
         assertFalse(groups.isEmpty());
-    }
-
-    @Test
-    void testGetGroupsDefaultForNewUser() {
-        var groups = groupService.getGroupsDefaultForNewUser();
-        assertEquals(1, groups.size());
-        assertTrue(groups.getFirst().isDefaultForNewUsers());
     }
 }

@@ -1,5 +1,6 @@
 package de.marcschuler.onyxserver.repository;
 
+import de.marcschuler.onyxserver.data.User;
 import de.marcschuler.onyxserver.data.file.File;
 import de.marcschuler.onyxserver.data.file.Hash;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -22,7 +23,6 @@ public interface FileRepository extends JpaRepository<File, UUID> {
               and not exists (select 1 from FileMessageContent c where c.file = f)
               and not exists (select 1 from SERVER_USERS u where u.avatar = f)
               and not exists (select 1 from Server s where s.icon = f)
-              and not exists (select 1 from SERVER_GROUP g where g.icon = f)
             """)
     List<File> findUnused(Instant cutoff);
 
@@ -30,4 +30,24 @@ public interface FileRepository extends JpaRepository<File, UUID> {
      * @return true if any file has the given content
      */
     boolean existsByHash(Hash hash);
+
+    List<File> findByOwner(User owner);
+
+    /**
+     * @return the files owned by the server itself
+     */
+    List<File> findByOwnerIsNull();
+
+    /**
+     * Total size of the files a user owns, as counted for the storage quota.
+     * Replaced avatars (no longer any user's avatar) don't count: they wait for the housekeeping
+     * and must not block uploading a new avatar.
+     */
+    @Query("""
+            select coalesce(sum(f.size), 0) from File f
+            where f.owner = :owner
+              and (f.scope <> de.marcschuler.onyxserver.data.file.FileScope.USER_AVATAR
+                   or exists (select 1 from SERVER_USERS u where u.avatar = f))
+            """)
+    long totalSizeByOwner(User owner);
 }

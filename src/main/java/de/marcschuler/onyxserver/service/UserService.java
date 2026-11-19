@@ -15,6 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -33,6 +34,10 @@ public class UserService {
 
     public Optional<User> findById(String id) {
         return userRepository.findById(id);
+    }
+
+    public List<User> findAllById(Collection<String> ids) {
+        return userRepository.findAllById(ids);
     }
 
     public List<User> all() {
@@ -98,9 +103,7 @@ public class UserService {
         user.setKnownSince(Instant.now());
         user.setPendingAccess(false);
 
-        //set default groups
-        var groups = groupService.getGroupsDefaultForNewUser();
-        user.setGroups(new HashSet<>(groups));
+        user.setGroups(new HashSet<>());
 
         userRepository.save(user);
         return user;

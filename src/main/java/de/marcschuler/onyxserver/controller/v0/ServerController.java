@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.Objects;
 import java.util.UUID;
 
 @RestController
@@ -38,9 +39,16 @@ public class ServerController {
 
     @PutMapping("{serverId}")
     public ServerDTO edit(@PathVariable UUID serverId, @RequestBody ServerDTO serverDto, @AuthenticationPrincipal SecurityConfig.AuthenticatedUser authUser) {
-        permissionService.checkControllerAccess(null, null, Permission.SERVER_EDIT);
-
         var server = serverService.get(serverId).orElseThrow(() -> new ServerNotFoundException(serverId));
+        if (!Objects.equals(server.getName(), serverDto.getName()))
+            permissionService.checkControllerAccess(null, Permission.SERVER_MANAGE_NAME);
+        // the description is always replaced, see ServerService#update
+        permissionService.checkControllerAccess(null, Permission.SERVER_MANAGE_DESCRIPTION);
+        var settings = serverDto.getSettings();
+        if (settings != null && settings.getReactionEmojis() != null
+                && !settings.getReactionEmojis().equals(server.getSettings().getReactionEmojis()))
+            permissionService.checkControllerAccess(null, Permission.SERVER_MANAGE_REACTIONS);
+
         // new files in the description must be uploaded by the editor, the server then takes them over (no owner)
         server = serverService.update(server, serverDto, authUser.user());
         return serverMapper.mapToDTO(server);
@@ -48,7 +56,7 @@ public class ServerController {
 
     @PutMapping("{serverId}/password")
     public ServerDTO setPassword(@PathVariable UUID serverId, @RequestBody ServerPasswordRequest serverPasswordRequest) {
-        permissionService.checkControllerAccess(null, null, Permission.SERVER_EDIT);
+        permissionService.checkControllerAccess(null, Permission.SERVER_MANAGE_PASSWORD);
 
         var server = serverService.get(serverId).orElseThrow(() -> new ServerNotFoundException(serverId));
         serverService.setServerPassword(server, serverPasswordRequest.password());
@@ -57,7 +65,7 @@ public class ServerController {
 
     @PostMapping(value = "{serverId}/icon", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public FileDTO iconUpload(@PathVariable UUID serverId, @RequestParam("file") MultipartFile file) throws IOException {
-        permissionService.checkControllerAccess(null, null, Permission.SERVER_EDIT);
+        permissionService.checkControllerAccess(null, Permission.SERVER_MANAGE_AVATAR);
         var server = serverService.get(serverId).orElseThrow();
 
         if (!storageService.isImageType(file))
@@ -70,7 +78,7 @@ public class ServerController {
 
     @DeleteMapping("{serverId}/icon")
     public void iconDelete(@PathVariable UUID serverId) {
-        permissionService.checkControllerAccess(null, null, Permission.SERVER_EDIT);
+        permissionService.checkControllerAccess(null, Permission.SERVER_MANAGE_AVATAR);
 
         var server = serverService.get(serverId).orElseThrow();
         serverService.setIcon(server, null);

@@ -16,5 +16,5 @@ public class GroupCreateDTO {
     @NotNull
     private boolean defaultForNewUsers;
     @NotNull
-    private boolean label;
+    private boolean labeled;
 }

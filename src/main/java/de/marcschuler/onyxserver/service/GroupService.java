@@ -50,7 +50,4 @@ public class GroupService {
         return groupRepository.findAll();
     }
 
-    public List<Group> getGroupsDefaultForNewUser() {
-        return groupRepository.findGroupByDefaultForNewUsersIsTrue();
-    }
 }

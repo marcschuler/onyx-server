@@ -33,7 +33,6 @@ import java.io.IOException;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Vector;
 
@@ -88,7 +87,7 @@ public class WebSocketConnectionService extends TextWebSocketHandler {
     public WebClient addClient(WebSocketSession session, User user){
         log.info("Added new client {}", user.getUsername());
         this.preliminaryConnections.removeIf(c -> c.session==session);
-        var client = new WebClient(this,session,user);
+        var client = new WebClient(this, session, user.getId());
         this.clients.add(client);
         return client;
     }
@@ -156,8 +155,7 @@ public class WebSocketConnectionService extends TextWebSocketHandler {
                 .ifPresent(client -> {
                     clients.remove(client);
                     client.leaveChannel();
-                    if (client.getUser() != null)
-                        sendToAll(new ClientServerLeaveEvent(client.getUser().getId()));
+                    sendToAll(new ClientServerLeaveEvent(client.getUserId()));
                 });
     }
 
@@ -169,9 +167,8 @@ public class WebSocketConnectionService extends TextWebSocketHandler {
     }
 
     public Optional<WebClient> clientFromKeyId(@NotNull String id) {
-        // User might be null if a client is connected for the first time but hasn't authenticated
         return this.clients.stream()
-                .filter(s -> s.getUser() != null && s.getUser().getId().equals(id))
+                .filter(s -> s.getUserId().equals(id))
                 .findFirst();
     }
 
@@ -185,10 +182,12 @@ public class WebSocketConnectionService extends TextWebSocketHandler {
         return this.clients;
     }
 
-    public List<User> users() {
+    /**
+     * @return the ids of all connected users. Load the users when needed, see {@link WebClient}
+     */
+    public List<String> userIds() {
         return clients().stream()
-                .map(WebClient::getUser)
-                .filter(Objects::nonNull)
+                .map(WebClient::getUserId)
                 .toList();
     }
 

@@ -45,6 +45,7 @@ public class UserController {
     private final WebSocketConnectionService webSocketConnectionService;
     private final FileService fileService;
     private final FileAccessService fileAccessService;
+    private final ChannelService channelService;
 
     @GetMapping
     public List<UserExtendedDTO> users() {
@@ -65,7 +66,12 @@ public class UserController {
     @PutMapping("{id}/kick/channel")
     public void kickFromChannel(@PathVariable String id, @RequestBody KickRequestDTO kickRequestDTO, @AuthenticationPrincipal SecurityConfig.AuthenticatedUser authUser) {
         var client = webSocketConnectionService.clientFromKeyId(id).orElseThrow();
-        permissionService.checkClientAccess(client, client.getChannel(), Permission.CHANNEL_USER_KICK);
+        var channelId = client.getChannelId();
+        if (channelId == null)
+            return;
+        // a deleted channel is checked at server level
+        var channel = channelService.get(channelId).orElse(null);
+        permissionService.checkControllerAccess(channel, Permission.USER_KICK_CHANNEL);
         client.leaveChannel();
     }
 
@@ -73,13 +79,14 @@ public class UserController {
     @PutMapping("{id}/kick/server")
     public void kickFromServer(@PathVariable String id, @RequestBody KickRequestDTO kickRequestDTO, @AuthenticationPrincipal SecurityConfig.AuthenticatedUser authUser) {
         var client = webSocketConnectionService.clientFromKeyId(id).orElseThrow();
-        permissionService.checkClientAccess(client, client.getChannel(), Permission.USER_KICK);
+        permissionService.checkControllerAccess(null, Permission.USER_KICK_SERVER);
         client.kick(kickRequestDTO.getReason(), kickRequestDTO.getMessage());
     }
 
     @PutMapping("{id}/state/ban")
     public UserExtendedDTO ban(@PathVariable String id, @RequestBody(required = false) @Nullable String message, @AuthenticationPrincipal SecurityConfig.AuthenticatedUser authUser) {
-        permissionService.checkControllerAccess(null, null, Permission.USER_BAN);
+        // bans from this endpoint have no end
+        permissionService.checkControllerAccess(null, Permission.USER_BAN_PERMANENT);
 
         var user = userService.findById(id).orElseThrow();
         userService.ban(user, message, authUser.user());
@@ -88,9 +95,10 @@ public class UserController {
 
     @PutMapping("{id}/state/unban")
     public UserExtendedDTO unban(@PathVariable String id) {
-        permissionService.checkControllerAccess(null, null, Permission.USER_UNBAN);
-
         var user = userService.findById(id).orElseThrow();
+        var temporary = user.getBan() != null && user.getBan().getBannedUntil() != null;
+        permissionService.checkControllerAccess(null, temporary ? Permission.USER_UNBAN_TEMPORARY : Permission.USER_UNBAN_PERMANENT);
+
         userService.unban(user);
         return serverMapper.mapToDTOExtended(user);
     }
@@ -107,7 +115,8 @@ public class UserController {
 
     @PutMapping("{id}/groups/{groupId}")
     public List<GroupDTO> groupsPut(@PathVariable String id, @PathVariable UUID groupId) {
-        permissionService.checkControllerAccess(null, null, Permission.USER_GROUP);
+        // TODO group hierarchy (working/permissions/todo.md): until then every group counts as higher
+        permissionService.checkControllerAccess(null, Permission.USER_GROUP_HIGHER);
 
         var user = userService.findById(id).orElseThrow();
         var group = groupService.get(groupId).orElseThrow();
@@ -118,7 +127,8 @@ public class UserController {
 
     @DeleteMapping("{id}/groups/{groupId}")
     public List<GroupDTO> groupsDelete(@PathVariable String id, @PathVariable UUID groupId) {
-        permissionService.checkControllerAccess(null, null, Permission.USER_GROUP);
+        // TODO group hierarchy (working/permissions/todo.md): until then every group counts as higher
+        permissionService.checkControllerAccess(null, Permission.USER_GROUP_HIGHER);
 
         var user = userService.findById(id).orElseThrow();
         var group = groupService.get(groupId).orElseThrow();
@@ -142,16 +152,14 @@ public class UserController {
 
     @PostMapping(value = "{id}/profile/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public FileDTO avatarUpload(@PathVariable String id, @RequestParam("file") MultipartFile file, @AuthenticationPrincipal SecurityConfig.AuthenticatedUser authUser) throws IOException {
-        if (authUser.user().getId().equals(id)) {
-            permissionService.checkControllerAccess(null, null, Permission.SELF_AVATAR);
-        } else {
-            permissionService.checkControllerAccess(null, null, Permission.USER_AVATAR);
-        }
+        // nobody can upload an avatar for someone else, not even an administrator. Others can only remove it
+        if (!authUser.user().getId().equals(id))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the user can upload their avatar");
+        permissionService.checkControllerAccess(null, Permission.SELF_AVATAR);
 
         if (!storageService.isImageType(file))
             throw new FileUploadException("Only image files are allowed (jpg,png)");
         var user = userService.findById(id).orElseThrow();
-        // the avatar is owned by the user it belongs to, even if uploaded by an admin
         var f = fileService.uploadFile(file, user, FileScope.USER_AVATAR);
         userService.setUserAvatar(user, f);
         return serverMapper.mapToDTO(f);
@@ -163,7 +171,7 @@ public class UserController {
         if (authUser.user().getId().equals(id)) {
             // no check. users should be allowed anytime to delete their avatar
         } else {
-            permissionService.checkControllerAccess(null, null, Permission.USER_AVATAR);
+            permissionService.checkControllerAccess(null, Permission.USER_AVATAR);
         }
 
         var user = userService.findById(id).orElseThrow();

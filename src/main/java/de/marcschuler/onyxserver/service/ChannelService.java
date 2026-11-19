@@ -118,13 +118,13 @@ public class ChannelService {
     }
 
     /**
-     * Returns the channel for a chat.
-     * May return nothing if a chat is not within a channel (future feature)
+     * Every chat currently belongs to a channel, so a chat without one is a bug.
+     * Permissions for a chat are checked on its channel.
      *
-     * @param chat the chat
-     * @return the channel if connected
+     * @throws IllegalStateException if the chat has no channel
      */
-    public Optional<Channel> getByChat(Chat chat) {
-        return channelRepository.findById(chat.getId());
+    public Channel getByChat(Chat chat) {
+        return channelRepository.findChannelByChatIs(chat)
+                .orElseThrow(() -> new IllegalStateException("Chat " + chat.getId() + " has no channel"));
     }
 }

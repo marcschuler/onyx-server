@@ -1,5 +1,6 @@
 package de.marcschuler.onyxserver.data.message;
 
+import de.marcschuler.onyxserver.data.id.UuidV7;
 import de.marcschuler.onyxserver.data.Chat;
 import de.marcschuler.onyxserver.data.User;
 import jakarta.persistence.*;
@@ -16,6 +17,10 @@ import java.util.UUID;
 @Entity
 @Data
 public class Message {
+    /**
+     * Version 7, sortable by creation time. Assigned in code with {@link UuidV7#generate()}, not by Hibernate:
+     * temporary messages are never saved but still need an id.
+     */
     @Id
     private UUID id;
 

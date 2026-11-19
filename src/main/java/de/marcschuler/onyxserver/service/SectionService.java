@@ -10,6 +10,7 @@ import de.marcschuler.onyxserver.repository.SectionRepository;
 import de.marcschuler.onyxserver.repository.ServerRepository;
 import de.marcschuler.onyxserver.service.websocket.WebSocketConnectionService;
 import de.marcschuler.onyxserver.service.websocket.WebSocketService;
+import de.marcschuler.onyxserver.webclient.WebClient;
 import de.marcschuler.onyxserver.webclient.messages.section.SectionChangeEvent;
 import de.marcschuler.onyxserver.webclient.messages.section.SectionCreateEvent;
 import de.marcschuler.onyxserver.webclient.messages.section.SectionDeleteEvent;
@@ -52,6 +53,9 @@ public class SectionService {
 
     public void delete(Section section) {
         log.info("Deleting section {}", section.getId());
+        // otherwise clients stay in channels that don't exist anymore
+        section.getChannels().forEach(channel ->
+                webSocketService.getClientsInChannel(channel).forEach(WebClient::leaveChannel));
         section.getServer().getSections().removeIf(s -> s == section);
         serverRepository.save(section.getServer());
 

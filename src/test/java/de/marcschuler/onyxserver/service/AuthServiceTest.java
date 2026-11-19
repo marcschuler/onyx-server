@@ -2,7 +2,6 @@ package de.marcschuler.onyxserver.service;
 
 import com.nimbusds.jose.JOSEException;
 import de.marcschuler.onyxserver.OnyxTest;
-import de.marcschuler.onyxserver.data.User;
 import de.marcschuler.onyxserver.dto.AuthChallengeProof;
 import de.marcschuler.onyxserver.dto.Challenge;
 import de.marcschuler.onyxserver.error.webclient.ClientSecurityException;
@@ -22,9 +21,7 @@ class AuthServiceTest {
 
     @Test
     void testJWT() throws JOSEException, ParseException {
-        var user = new User();
-        user.setId("test");
-        var jwt = authService.createJWT(user);
+        var jwt = authService.createJWT("test");
         assertNotNull(jwt);
 
         var userId = authService.verifyJWT(jwt);

@@ -2,7 +2,10 @@ package de.marcschuler.onyxserver.service.websocket;
 
 import de.marcschuler.onyxserver.data.Channel;
 import de.marcschuler.onyxserver.data.Chat;
+import de.marcschuler.onyxserver.data.User;
 import de.marcschuler.onyxserver.mapper.ServerMapper;
+import de.marcschuler.onyxserver.repository.ChannelRepository;
+import de.marcschuler.onyxserver.repository.UserRepository;
 import de.marcschuler.onyxserver.service.ServerService;
 import de.marcschuler.onyxserver.webclient.WebClient;
 import de.marcschuler.onyxserver.webclient.messages.server.ServerTreeChangeMessage;
@@ -13,6 +16,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -23,6 +27,8 @@ public class WebSocketService {
     private final ServerService serverService;
 
     private final ServerMapper serverMapper;
+    private final UserRepository userRepository;
+    private final ChannelRepository channelRepository;
 
     public List<WebClient> getClientsInChannel(Channel channel) {
         return getClientsInChannel(channel.getId());
@@ -30,38 +36,42 @@ public class WebSocketService {
 
     public List<WebClient> getClientsInChannel(UUID id) {
         return webSocketConnectionService.clients()
-                .stream().filter(client -> client.getChannel() != null && client.getChannel().getId().equals(id))
+                .stream().filter(client -> id.equals(client.getChannelId()))
                 .toList();
     }
 
     public List<WebClient> getClientsInNoChannel() {
         return webSocketConnectionService.clients()
-                .stream().filter(client -> client.getChannel() == null)
+                .stream().filter(client -> client.getChannelId() == null)
                 .toList();
     }
 
     public List<WebClient> getClientsInChat(Chat chat) {
-        //TODO this expects a chat to be in a channel which may not be true later on
-        return webSocketConnectionService.clients()
-                .stream().filter(client -> client.getChannel() != null && chat.getId().equals(client.getChannel().getChat().getId()))
-                .toList();
+        // every chat currently belongs to a channel
+        var channel = channelRepository.findChannelByChatIs(chat)
+                .orElseThrow(() -> new IllegalStateException("Chat " + chat.getId() + " has no channel"));
+        return getClientsInChannel(channel.getId());
     }
 
     @Deprecated
     @Transactional
     public ServerTreeChangeMessage createServerTreeChangeEvent(WebClient webClient) {
-        var users = webSocketConnectionService.users();
+        var users = userRepository.findAllById(webSocketConnectionService.userIds());
         var message = serverMapper.mapToChangeEvent(serverService.defaultServer(),
                 serverMapper.mapToDTOList(users),
-                serverMapper.mapToDTOList(getClientsInNoChannel().stream().map(WebClient::getUser).toList()));
+                serverMapper.mapToDTOList(usersOf(getClientsInNoChannel(), users)));
         message.sections().stream()
                 .flatMap(s -> s.getChannels().stream())
-                .forEach(c -> {
-                    var u = getClientsInChannel(c.getId())
-                            .stream().map(WebClient::getUser).toList();
-                    c.setUsers(serverMapper.mapToDTOList(u));
-                });
+                .forEach(c -> c.setUsers(serverMapper.mapToDTOList(usersOf(getClientsInChannel(c.getId()), users))));
         return message;
+    }
+
+    /**
+     * The users of the clients, taken from already loaded users
+     */
+    private List<User> usersOf(List<WebClient> clients, List<User> users) {
+        var ids = clients.stream().map(WebClient::getUserId).collect(Collectors.toSet());
+        return users.stream().filter(user -> ids.contains(user.getId())).toList();
     }
 
     @Deprecated

@@ -58,9 +58,9 @@ class FileAccessServiceTest {
         channel.setSection(section);
         var chat = new Chat();
         chat.setId(UUID.randomUUID());
-        when(channelService.getByChat(chat)).thenReturn(Optional.of(channel));
-        doThrow(new PermissionDeniedException("denied", Permission.CHANNEL_MESSAGE_READ))
-                .when(permissionService).verifyAccess(same(other), any(), any(), eq(Permission.CHANNEL_MESSAGE_READ));
+        when(channelService.getByChat(chat)).thenReturn(channel);
+        doThrow(new PermissionDeniedException("denied", Permission.CHANNEL_CHAT_READ))
+                .when(permissionService).verifyAccess(same(other), any(), any(), any(), eq(Permission.CHANNEL_CHAT_READ));
 
         var file = file(FileScope.CHAT, owner);
         file.setChat(chat);

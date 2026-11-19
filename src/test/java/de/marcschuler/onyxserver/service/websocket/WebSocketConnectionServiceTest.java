@@ -5,6 +5,7 @@ import de.marcschuler.onyxserver.IntegrationHelper;
 import de.marcschuler.onyxserver.OnyxTest;
 import de.marcschuler.onyxserver.WebSocketMock;
 import de.marcschuler.onyxserver.dto.SignedContent;
+import de.marcschuler.onyxserver.repository.UserRepository;
 import de.marcschuler.onyxserver.service.AuthService;
 import de.marcschuler.onyxserver.service.CryptoService;
 import de.marcschuler.onyxserver.webclient.WebClientState;
@@ -46,6 +47,8 @@ class WebSocketConnectionServiceTest {
     private AuthService authService;
     @Autowired
     private WebSocketConnectionService webSocketConnectionService;
+    @Autowired
+    private UserRepository userRepository;
 
     @BeforeEach
     void setUp() throws ExecutionException, InterruptedException, TimeoutException {
@@ -84,10 +87,10 @@ class WebSocketConnectionServiceTest {
 
         assertEquals(1, webSocketConnectionService.clients().size(), "client found");
         var me = webSocketConnectionService.clients().getFirst();
-        assertEquals("marc", me.getUser().getUsername(), "user is right");
-        assertEquals(cryptoService.generateKeyId(key), me.getUser().getId(), "is is derived from key");
+        assertEquals(cryptoService.generateKeyId(key), me.getUserId(), "id is derived from key");
+        assertEquals("marc", userRepository.findById(me.getUserId()).orElseThrow().getUsername(), "user is right");
         assertEquals(WebClientState.LOGGED_IN, me.getState(), "state is logged in");
-        assertNull(me.getChannel(), "no channel is set");
+        assertNull(me.getChannelId(), "no channel is set");
         assertNotNull(me.getSession(), "session is available");
 
         webSocketMock.close();

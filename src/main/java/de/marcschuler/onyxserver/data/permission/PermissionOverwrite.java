@@ -5,13 +5,18 @@ import de.marcschuler.onyxserver.data.permission.validation.ValidPermissionOverw
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.MapKeyJdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -31,6 +36,7 @@ public class PermissionOverwrite implements Comparable<PermissionOverwrite> {
     //depending on scope only one value should be set (excluding server)
     @NotNull
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 16)
     private PermissionScope scope;
     @ManyToOne
@@ -43,6 +49,7 @@ public class PermissionOverwrite implements Comparable<PermissionOverwrite> {
     //depending on subject only one value should be set (excluding everyone)
     @NotNull
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 16)
     private PermissionSubject subject;
     @ManyToOne
@@ -50,18 +57,30 @@ public class PermissionOverwrite implements Comparable<PermissionOverwrite> {
     @ManyToOne
     private User user;
 
-    // stored by name: inserting or reordering enum constants must not change stored rows
+    // stored by name as plain VARCHAR (not a database enum type): adding, inserting or reordering
+    // enum constants must not need a migration
     @ElementCollection(fetch = FetchType.EAGER)
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @CollectionTable(name = "PERMISSION_OVERWRITE_ALLOW", joinColumns = @JoinColumn(name = "PERMISSION_OVERWRITE_ID"))
     @Column(name = "PERMISSION", nullable = false, length = 64)
     private Set<Permission> allow = new HashSet<>();
 
     @ElementCollection(fetch = FetchType.EAGER)
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @CollectionTable(name = "PERMISSION_OVERWRITE_DENY", joinColumns = @JoinColumn(name = "PERMISSION_OVERWRITE_ID"))
     @Column(name = "PERMISSION", nullable = false, length = 64)
     private Set<Permission> deny = new HashSet<>();
+
+    // numeric values like the maximum upload size, see Limit
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "PERMISSION_OVERWRITE_LIMIT", joinColumns = @JoinColumn(name = "PERMISSION_OVERWRITE_ID"))
+    @MapKeyEnumerated(EnumType.STRING)
+    @MapKeyJdbcTypeCode(SqlTypes.VARCHAR)
+    @MapKeyColumn(name = "LIMIT_TYPE", length = 64) // LIMIT is a reserved SQL word
+    @Column(name = "LIMIT_VALUE", nullable = false)
+    private Map<ResourceLimit, Long> limits = new HashMap<>();
 
     /**
      * Natural order = evaluation order for server and section checks (later wins):

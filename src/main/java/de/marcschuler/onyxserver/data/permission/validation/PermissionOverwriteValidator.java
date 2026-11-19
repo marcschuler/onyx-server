@@ -34,6 +34,7 @@ public class PermissionOverwriteValidator implements ConstraintValidator<ValidPe
         valid &= checkAllowDenyDisjoint(overwrite, context);
         valid &= checkLevels(overwrite, context);
         valid &= checkAdministrator(overwrite, context);
+        valid &= checkLimits(overwrite, context);
         return valid;
     }
 
@@ -114,11 +115,12 @@ public class PermissionOverwriteValidator implements ConstraintValidator<ValidPe
     }
 
     /**
-     * allow and deny are not both empty. An overwrite with nothing in it should be deleted instead.
+     * allow, deny and limits are not all empty. An overwrite with nothing in it should be deleted instead.
      */
     private boolean checkNotEmpty(PermissionOverwrite overwrite, ConstraintValidatorContext context) {
-        var empty = permissions(overwrite.getAllow()).isEmpty() && permissions(overwrite.getDeny()).isEmpty();
-        return !empty || violation(context, "allow", "overwrite allows and denies nothing, delete it instead");
+        var empty = permissions(overwrite.getAllow()).isEmpty() && permissions(overwrite.getDeny()).isEmpty()
+                && (overwrite.getLimits() == null || overwrite.getLimits().isEmpty());
+        return !empty || violation(context, "allow", "overwrite sets nothing, delete it instead");
     }
 
     /**
@@ -183,6 +185,30 @@ public class PermissionOverwriteValidator implements ConstraintValidator<ValidPe
                 valid = violation(context, "allow", "ADMINISTRATOR cannot be granted to everyone");
         }
 
+        return valid;
+    }
+
+    /**
+     * Every limit has a value of at least 0, and its level is allowed in the scope (same rule as permissions).
+     * Values above the hard cap are allowed here (this validator can't read the configuration);
+     * they are capped when the limit is resolved.
+     */
+    private boolean checkLimits(PermissionOverwrite overwrite, ConstraintValidatorContext context) {
+        if (overwrite.getLimits() == null)
+            return true;
+
+        var valid = true;
+        var scope = overwrite.getScope();
+        for (var entry : overwrite.getLimits().entrySet()) {
+            var limit = entry.getKey();
+            var value = entry.getValue();
+            if (limit == null)
+                valid = violation(context, "limits", "limit type must not be null");
+            else if (value == null || value < 0)
+                valid = violation(context, "limits", "limit " + limit + " must be 0 or more");
+            if (limit != null && scope != null && !scope.getPermissions().contains(limit.getLevel()))
+                valid = violation(context, "limits", "limit " + limit + " is not allowed in scope " + scope);
+        }
         return valid;
     }
 

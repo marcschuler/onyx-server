@@ -4,6 +4,7 @@ import de.marcschuler.onyxserver.data.Channel;
 import de.marcschuler.onyxserver.data.Chat;
 import de.marcschuler.onyxserver.data.User;
 import de.marcschuler.onyxserver.data.file.FileScope;
+import de.marcschuler.onyxserver.data.id.UuidV7;
 import de.marcschuler.onyxserver.data.message.*;
 import de.marcschuler.onyxserver.dto.data.message.*;
 import de.marcschuler.onyxserver.error.ChatDisabledException;
@@ -66,7 +67,7 @@ public class ChatService {
     public Message createMessage(Chat chat, User user, MessageCreationDTO messageCreationDTO) {
         var message = new Message();
         message.setChat(chat);
-        message.setId(UUID.randomUUID());
+        message.setId(UuidV7.generate());
         message.setUser(user);
         message.setContent(
                 messageCreationDTO.getContent().stream()
@@ -75,20 +76,16 @@ public class ChatService {
         if (messageCreationDTO.getRepliesTo() != null)
             message.setRepliesTo(messageById(messageCreationDTO.getRepliesTo()).orElseThrow());
 
-        //if it is a channel, check the chat state
+        // check the chat state of the channel
         boolean temporary = false;
-        var mode = getChannelForChat(chat)
-                .map(Channel::getChatMode);
-        if (mode.isPresent()) {
-            switch (mode.get()) {
-                case NONE -> {
-                    throw new ChatDisabledException();
-                }
-                case TEMPORARY -> {
-                    temporary = true;
-                }
-                case FULL -> {
-                }
+        switch (getChannelForChat(chat).getChatMode()) {
+            case NONE -> {
+                throw new ChatDisabledException();
+            }
+            case TEMPORARY -> {
+                temporary = true;
+            }
+            case FULL -> {
             }
         }
 
@@ -143,8 +140,15 @@ public class ChatService {
         };
     }
 
-    public Optional<Channel> getChannelForChat(Chat chat) {
-        return channelRepository.findChannelByChatIs(chat);
+    /**
+     * Every chat currently belongs to a channel, so a chat without one is a bug.
+     * Permissions for a chat are checked on its channel.
+     *
+     * @throws IllegalStateException if the chat has no channel
+     */
+    public Channel getChannelForChat(Chat chat) {
+        return channelRepository.findChannelByChatIs(chat)
+                .orElseThrow(() -> new IllegalStateException("Chat " + chat.getId() + " has no channel"));
     }
 
     public Page<Message> page(Chat chat, Pageable page) {

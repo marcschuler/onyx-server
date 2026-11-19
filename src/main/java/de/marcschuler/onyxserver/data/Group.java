@@ -16,10 +16,6 @@ public class Group implements Comparable<Group> {
     private String name;
     private String description;
 
-
-    @OneToOne
-    private File icon;
-
     private int priority;
 
     @ManyToMany(fetch = FetchType.EAGER)

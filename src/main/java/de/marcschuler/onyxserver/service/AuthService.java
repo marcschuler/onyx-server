@@ -8,7 +8,6 @@ import com.nimbusds.jose.crypto.Ed25519Signer;
 import com.nimbusds.jose.crypto.Ed25519Verifier;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
-import de.marcschuler.onyxserver.data.User;
 import de.marcschuler.onyxserver.dto.AuthChallenge;
 import de.marcschuler.onyxserver.dto.AuthChallengeProof;
 import de.marcschuler.onyxserver.dto.Challenge;
@@ -94,7 +93,7 @@ public class AuthService {
         webSocketConnectionService.clients()
                 .forEach(client -> {
                     try {
-                        var jwt = createJWT(client.getUser());
+                        var jwt = createJWT(client.getUserId());
                         client.send(new JwtTokenEvent(jwt));
                     } catch (JOSEException e) {
                         log.error("Could not send message to client", e);
@@ -196,16 +195,16 @@ public class AuthService {
     /**
      * Creates an jwt
      *
-     * @param user the user
+     * @param userId the id of the user
      * @return the jwt as string
      */
-    public String createJWT(User user) throws JOSEException {
+    public String createJWT(String userId) throws JOSEException {
         var header = new JWSHeader.Builder(JWSAlgorithm.EdDSA)
-                .keyID(user.getId())
+                .keyID(userId)
                 .type(JOSEObjectType.JWT)
                 .build();
         var claims = new JWTClaimsSet.Builder()
-                .subject(user.getId())
+                .subject(userId)
                 .issuer(applicationName)
                 .issueTime(new Date())
                 .expirationTime(new Date(System.currentTimeMillis() + jwtExpiration.toMillis()))

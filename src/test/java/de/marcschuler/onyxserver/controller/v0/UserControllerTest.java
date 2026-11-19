@@ -5,6 +5,7 @@ import de.marcschuler.onyxserver.TestService;
 import de.marcschuler.onyxserver.dto.InviteResponseDto;
 import de.marcschuler.onyxserver.dto.KickRequestDTO;
 import de.marcschuler.onyxserver.dto.data.*;
+import de.marcschuler.onyxserver.repository.UserRepository;
 import de.marcschuler.onyxserver.webclient.KickReason;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,6 +37,8 @@ class UserControllerTest {
 
     @Autowired
     private TestService testService;
+    @Autowired
+    private UserRepository userRepository;
 
     private RestClient restClient;
     private RestClient adminClient;
@@ -181,23 +184,30 @@ class UserControllerTest {
 
     @Test
     void testActivateUser() {
-        var user = restClient.get()
-                .uri("/v0/user/")
-                .retrieve()
-                .body(new ParameterizedTypeReference<List<UserExtendedDTO>>() {})
-                .stream()
-                .filter(u -> TestService.USER_USER_ID.equals(u.getId()))
-                .findFirst()
-                .orElseThrow();
+        var pending = testService.userUser();
+        pending.setPendingAccess(true);
+        userRepository.save(pending);
 
-        if (user.isPendingAccess()) {
-            var activated = adminClient.put()
-                    .uri("/v0/user/{id}/state/active", TestService.USER_USER_ID)
-                    .retrieve()
-                    .body(UserExtendedDTO.class);
-            assertNotNull(activated);
-            assertFalse(activated.isPendingAccess());
-        }
+        var activated = adminClient.put()
+                .uri("/v0/user/{id}/state/active", TestService.USER_USER_ID)
+                .retrieve()
+                .body(UserExtendedDTO.class);
+        assertNotNull(activated);
+        assertFalse(activated.isPendingAccess());
+        assertFalse(userRepository.findById(TestService.USER_USER_ID).orElseThrow().isPendingAccess());
+    }
+
+    @Test
+    void testPendingUserCannotActivateThemself() {
+        var pending = testService.userUser();
+        pending.setPendingAccess(true);
+        userRepository.save(pending);
+
+        var ex = assertThrows(HttpClientErrorException.class, () -> restClient.put()
+                .uri("/v0/user/{id}/state/active", TestService.USER_USER_ID)
+                .retrieve()
+                .toBodilessEntity());
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
     }
 
     @Test

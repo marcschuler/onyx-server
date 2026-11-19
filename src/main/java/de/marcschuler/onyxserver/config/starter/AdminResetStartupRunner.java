@@ -2,11 +2,15 @@ package de.marcschuler.onyxserver.config.starter;
 
 import de.marcschuler.onyxserver.Util;
 import de.marcschuler.onyxserver.data.permission.Permission;
+import de.marcschuler.onyxserver.data.permission.PermissionScope;
+import de.marcschuler.onyxserver.data.permission.PermissionSubject;
 import de.marcschuler.onyxserver.dto.GroupCreateDTO;
 import de.marcschuler.onyxserver.dto.data.InviteDTO;
+import de.marcschuler.onyxserver.dto.data.PermissionOverwriteDTO;
 import de.marcschuler.onyxserver.dto.data.SimpleGroupDTO;
 import de.marcschuler.onyxserver.service.GroupService;
 import de.marcschuler.onyxserver.service.InviteService;
+import de.marcschuler.onyxserver.service.PermissionOverwriteService;
 import de.marcschuler.onyxserver.service.ServerService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,6 +36,7 @@ public class AdminResetStartupRunner implements CommandLineRunner {
     private final ServerService serverService;
     private final GroupService groupService;
     private final InviteService inviteService;
+    private final PermissionOverwriteService permissionOverwriteService;
 
     @Override
     public void run(String... args) throws Exception {
@@ -49,20 +54,22 @@ public class AdminResetStartupRunner implements CommandLineRunner {
         if (line.hasOption(OPTION_EMERGENCY_GRANT_ADMIN_POWER)) {
             log.info("Creating an emergency admin group to recover your admin rights");
 
-            var permission = new Permission();
-            permission.setPermissions(Set.of(Permission.SERVER, Permission.SECTION, Permission.CHANNEL, Permission.USER, Permission.SELF));
-            permission.setPriority(Integer.MAX_VALUE);
-
             var groupDto = new GroupCreateDTO();
             groupDto.setName("Admin (Emergency Grant " + LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME) + ")");
             groupDto.setDescription("Emergency administrator group to regain access to the server");
-            groupDto.setLabel(true);
+            groupDto.setLabeled(true);
             groupDto.setDefaultForNewUsers(false);
             var group = groupService.create(groupDto);
-            group.setPermissions(List.of(permission));
             var server = serverService.defaultServer();
             server.getGroups().add(group);
             serverService.save(server);
+
+            var overwrite = new PermissionOverwriteDTO();
+            overwrite.setScope(PermissionScope.SERVER);
+            overwrite.setSubject(PermissionSubject.GROUP);
+            overwrite.setGroupId(group.getId());
+            overwrite.setAllow(Set.of(Permission.ADMINISTRATOR));
+            permissionOverwriteService.create(server, overwrite);
 
 
             var adminSimpleDTO = new SimpleGroupDTO();

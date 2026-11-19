@@ -67,10 +67,8 @@ public class FileAccessService {
      */
     private boolean canReadChat(User user, Chat chat) {
         var channel = channelService.getByChat(chat);
-        if (channel.isEmpty())
-            return true;
         try {
-            permissionService.verifyAccess(user, channel.get().getSection(), channel.get(), Permission.CHANNEL_MESSAGE_READ);
+            permissionService.verifyAccess(user, channel.getSection().getServer(), channel.getSection(), channel, Permission.CHANNEL_CHAT_READ);
             return true;
         } catch (PermissionDeniedException e) {
             log.debug("User {} can not read the files of chat {}: {}", user.getId(), chat.getId(), e.getMessage());

@@ -45,7 +45,7 @@ public class ChannelController implements OrderableController {
     public ChannelDTO edit(@PathVariable UUID id, @RequestBody ChannelDTO channelDTO) {
         var channel = channelService.get(id).orElseThrow();
 
-        permissionService.checkControllerAccess(channel, Permission.CHANNEL_EDIT);
+        permissionService.checkControllerAccess(channel, Permission.CHANNEL_MANAGE_EDIT);
 
         channelService.edit(channel, channelDTO);
         return serverMapper.mapToDTO(channel);
@@ -55,7 +55,8 @@ public class ChannelController implements OrderableController {
     public void order(UUID id, int newOrder) {
         var channel = channelService.get(id).orElseThrow();
 
-        permissionService.checkControllerAccess(channel, Permission.SECTION_CHANNEL_ORDER);
+        // a section permission, so it is checked on the section (tags of the channel must not apply)
+        permissionService.checkControllerAccess(channel.getSection(), null, Permission.SECTION_CHANNEL_ORDER);
 
         channelService.order(channel, newOrder);
     }
@@ -69,7 +70,7 @@ public class ChannelController implements OrderableController {
         permissionService.checkControllerAccess(channel.getSection(), null, Permission.SECTION_CHANNEL_MOVE);
         permissionService.checkControllerAccess(newSection, null, Permission.SECTION_CHANNEL_MOVE);
 
-        permissionService.checkControllerAccess(channel, Permission.CHANNEL_EDIT);
+        permissionService.checkControllerAccess(channel, Permission.CHANNEL_MANAGE_EDIT);
 
         channelService.move(channel, newSection, newOrder);
     }
@@ -78,7 +79,7 @@ public class ChannelController implements OrderableController {
     public void delete(@PathVariable UUID id) {
         var channel = channelService.get(id).orElseThrow();
 
-        permissionService.checkControllerAccess(channel, Permission.CHANNEL_DELETE);
+        permissionService.checkControllerAccess(channel, Permission.CHANNEL_MANAGE_DELETE);
 
         channelService.delete(channel);
     }

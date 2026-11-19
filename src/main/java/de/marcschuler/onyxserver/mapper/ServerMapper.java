@@ -15,10 +15,12 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
 import org.mapstruct.Named;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Mapper(componentModel = "spring", uses = {MessageMapper.class, MessageContentMapper.class, GroupMapper.class})
 public abstract class ServerMapper {
@@ -84,8 +86,13 @@ public abstract class ServerMapper {
     @Mapping(target = "avatarId", source = "avatar.id")
     public abstract UserSimpleDTO mapToDTO(User user);
 
-    @Mapping(target = "channelId", source = "channel.id")
-    public abstract UserOnlineDTO mapToDTO(WebClient client);
+    /**
+     * @param user      the user of a connected client, loaded by the caller (a client only keeps ids, see {@link WebClient})
+     * @param channelId the channel the client is in, if any
+     */
+    public UserOnlineDTO mapToOnlineDTO(User user, @Nullable UUID channelId) {
+        return new UserOnlineDTO(mapToDTO(user), channelId != null ? channelId.toString() : null);
+    }
 
     public abstract List<UserSimpleDTO> mapToDTOList(List<User> user);
 

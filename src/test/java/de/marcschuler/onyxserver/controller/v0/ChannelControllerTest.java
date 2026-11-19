@@ -4,6 +4,8 @@ import de.marcschuler.onyxserver.OnyxTest;
 import de.marcschuler.onyxserver.TestService;
 import de.marcschuler.onyxserver.dto.ChannelCreateDTO;
 import de.marcschuler.onyxserver.dto.data.ChannelDTO;
+import de.marcschuler.onyxserver.repository.ChannelRepository;
+import de.marcschuler.onyxserver.repository.PermissionOverwriteRepository;
 import de.marcschuler.onyxserver.service.websocket.WebSocketConnectionService;
 import de.marcschuler.onyxserver.webclient.messages.channel.ChannelCreateEvent;
 import de.marcschuler.onyxserver.webclient.messages.channel.ChannelDeleteEvent;
@@ -20,6 +22,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.isA;
 import static org.mockito.Mockito.verify;
 
@@ -36,6 +39,10 @@ class ChannelControllerTest {
     private TestService testService;
     @Autowired
     private ObjectMapper mapper;
+    @Autowired
+    private ChannelRepository channelRepository;
+    @Autowired
+    private PermissionOverwriteRepository permissionOverwriteRepository;
 
     @MockitoBean
     private WebSocketConnectionService webSocketConnectionService;
@@ -124,5 +131,18 @@ class ChannelControllerTest {
                 .toBodilessEntity();
 
         verify(webSocketConnectionService).sendToAll(isA(ChannelMoveEvent.class));
+    }
+
+    @Test
+    void testDeleteChannelWithPermissionOverwrites() {
+        // Team has overwrites in sql/base.sql, they go with the channel
+        restClient.delete()
+                .uri("/v0/channel/{id}", TestService.CHANNEL_TEAM_ID)
+                .retrieve()
+                .toBodilessEntity();
+
+        assertTrue(channelRepository.findById(TestService.CHANNEL_TEAM_ID).isEmpty());
+        assertTrue(permissionOverwriteRepository.findAll().stream()
+                .noneMatch(o -> o.getChannel() != null && o.getChannel().getId().equals(TestService.CHANNEL_TEAM_ID)));
     }
 }

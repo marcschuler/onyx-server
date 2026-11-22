@@ -26,6 +26,7 @@ public class GroupService {
 
     private final GroupMapper groupMapper;
     private final ServerRepository serverRepository;
+    private final PermissionOverwriteService permissionOverwriteService;
     private final ApplicationEventPublisher applicationEventPublisher;
 
     public Group create(GroupCreateDTO groupCreateDTO) {
@@ -44,6 +45,7 @@ public class GroupService {
     }
 
     public void delete(Server server,Group group) {
+        permissionOverwriteService.deleteAllOf(group);
         server.getGroups().remove(group);
         groupRepository.delete(group);
         serverRepository.save(server);

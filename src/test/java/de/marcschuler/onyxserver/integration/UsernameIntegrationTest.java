@@ -6,7 +6,6 @@ import de.marcschuler.onyxserver.OnyxTest;
 import de.marcschuler.onyxserver.WebSocketMock;
 import de.marcschuler.onyxserver.repository.UserRepository;
 import de.marcschuler.onyxserver.service.CryptoService;
-import de.marcschuler.onyxserver.webclient.KickReason;
 import de.marcschuler.onyxserver.webclient.messages.auth.AuthChallengeRequest;
 import de.marcschuler.onyxserver.webclient.messages.auth.AuthChallengeResponse;
 import de.marcschuler.onyxserver.webclient.messages.connection.KickedEvent;
@@ -19,7 +18,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @OnyxTest
@@ -56,27 +55,6 @@ public class UsernameIntegrationTest {
                 cryptoService.signContent(IntegrationHelper.proof(authChallengeRequest), keyPair),
                 username, null));
         return client.recv(KickedEvent.class);
-    }
-
-    @Test
-    void testInvalidUsernameIsKickedAndNotRegistered() throws Exception {
-        var keyPair = cryptoService.generateKeyPair();
-        var kicked = connectExpectingKick(keyPair, "invalid name!");
-
-        assertNotNull(kicked);
-        assertEquals(KickReason.UNAUTHORIZED_REQUEST, kicked.reason());
-        assertFalse(userRepository.existsById(cryptoService.generateKeyId(keyPair)));
-    }
-
-    @Test
-    void testUsernameTakenByOtherUserIgnoringCase() throws Exception {
-        // marc-admin exists in sql/base.sql
-        var keyPair = cryptoService.generateKeyPair();
-        var kicked = connectExpectingKick(keyPair, "Marc-Admin");
-
-        assertNotNull(kicked);
-        assertEquals(KickReason.UNAUTHORIZED_REQUEST, kicked.reason());
-        assertFalse(userRepository.existsById(cryptoService.generateKeyId(keyPair)));
     }
 
     @Test

@@ -31,6 +31,7 @@ public class SectionService {
 
     private final ServerMapper serverMapper;
     private final ServerRepository serverRepository;
+    private final PermissionOverwriteService permissionOverwriteService;
 
     public Optional<Section> findById(UUID id) {
         return sectionRepository.findById(id);
@@ -52,6 +53,7 @@ public class SectionService {
         // otherwise clients stay in channels that don't exist anymore
         section.getChannels().forEach(channel ->
                 webSocketService.getClientsInChannel(channel).forEach(WebClient::leaveChannel));
+        permissionOverwriteService.deleteAllOf(section);
         section.getServer().getSections().removeIf(s -> s == section);
         serverRepository.save(section.getServer());
 

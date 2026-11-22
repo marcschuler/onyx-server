@@ -31,9 +31,10 @@ public class Section {
 
     @OneToMany(
             cascade = CascadeType.ALL,
-             fetch = FetchType.EAGER
+            fetch = FetchType.EAGER
     )
-    @JoinColumn(name="section_id")
+    // nullable = false: the column is NOT NULL, so Hibernate must write it with the insert, not set it afterwards
+    @JoinColumn(name = "section_id", nullable = false)
     @OrderColumn(name = "channel_order")
     private List<Channel> channels = new ArrayList<>();
 

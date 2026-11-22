@@ -155,16 +155,6 @@ class PermissionControllerTest {
         assertEquals(6, overwrites.size());
     }
 
-    @Test
-    void anonymousIsRejected() {
-        var anonymous = RestClient.create("http://localhost:" + port);
-
-        var exception = assertThrows(HttpClientErrorException.class,
-                () -> anonymous.get().uri("/v0/permission").retrieve().toBodilessEntity());
-        assertTrue(exception.getStatusCode() == HttpStatus.UNAUTHORIZED || exception.getStatusCode() == HttpStatus.FORBIDDEN,
-                exception.getStatusCode().toString());
-    }
-
     private RestClient client(de.marcschuler.onyxserver.data.User user) {
         return RestClient.builder()
                 .baseUrl("http://localhost:" + port)

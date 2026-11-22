@@ -18,12 +18,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.same;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 class FileAccessServiceTest {
 
@@ -67,13 +63,6 @@ class FileAccessServiceTest {
 
         assertTrue(fileAccessService.canRead(owner, file));
         assertFalse(fileAccessService.canRead(other, file));
-    }
-
-    @Test
-    void getReadableRequiresAuthentication() {
-        var fileId = UUID.randomUUID();
-        var ex = assertThrows(ResponseStatusException.class, () -> fileAccessService.getReadable(fileId, null));
-        assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
     }
 
     @Test

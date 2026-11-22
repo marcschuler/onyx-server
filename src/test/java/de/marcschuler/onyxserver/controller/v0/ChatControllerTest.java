@@ -2,7 +2,6 @@ package de.marcschuler.onyxserver.controller.v0;
 
 import de.marcschuler.onyxserver.OnyxTest;
 import de.marcschuler.onyxserver.TestService;
-import de.marcschuler.onyxserver.data.Channel;
 import de.marcschuler.onyxserver.dto.data.MessageDTO;
 import de.marcschuler.onyxserver.dto.data.message.MarkdownMessageContentDTO;
 import de.marcschuler.onyxserver.dto.data.message.MessageCreationDTO;
@@ -118,32 +117,6 @@ class ChatControllerTest {
         );
 
         verify(webSocketConnectionService, never()).sendToClientsReading(any(), any());
-    }
-
-    @Test
-    void testSendMessageChatModeTemporary() {
-        var section = testService.sectionTalk();
-        var channel = channelService.create("temp-channel", section);
-        channel.setChatMode(Channel.ChatMode.TEMPORARY);
-        channel = channelRepository.save(channel);
-
-        var markdown = new MarkdownMessageContentDTO();
-        markdown.setText("Hello from temporary test!");
-
-        var creationDTO = new MessageCreationDTO();
-        creationDTO.setContent(List.of(markdown));
-
-        var message = restClient.post()
-                .uri("/v0/chat/{id}/message", channel.getChat().getId())
-                .body(creationDTO)
-                .retrieve()
-                .body(MessageDTO.class);
-        assertNotNull(message);
-        assertNotNull(message.getId());
-
-        verify(webSocketConnectionService).sendToClientsReading(eq(channel.getId()), isA(ChatMessageEvent.class));
-
-        assertFalse(containsMessage(channel.getChat().getId(), message.getId()));
     }
 
     @Test

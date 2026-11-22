@@ -18,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -33,6 +34,7 @@ public class ChannelService {
     private final ChannelRepository channelRepository;
 
     private final ServerMapper serverMapper;
+    private final PermissionOverwriteService permissionOverwriteService;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -42,8 +44,9 @@ public class ChannelService {
         channel.setName(name);
         channel.setChat(new Chat());
         section.getChannels().add(channel);
-        channel = channelRepository.save(channel);
-        sectionRepository.save(section);
+        // saved through the section: the section writes section_id and the order of the channel
+        var saved = sectionRepository.save(section);
+        channel = saved.getChannels().getLast();
         // the clients that can see the channel get a ChannelCreateEvent
         webSocketConnectionService.serverStateChanged(null);
         log.info("Creating channel {} ({})", channel.getName(), channel.getId());
@@ -76,12 +79,9 @@ public class ChannelService {
         log.info("Moving channel {} to section {} and order {}", channel.getName(), newSection.getName(), newOrder);
         var oldSection = channel.getSection();
 
-        newSection.getChannels().add(newOrder, channel);
-        sectionRepository.save(newSection);
-        channelRepository.save(channel);
-
         oldSection.getChannels().remove(channel);
-        sectionRepository.save(oldSection);
+        newSection.getChannels().add(newOrder, channel);
+        sectionRepository.saveAll(List.of(oldSection, newSection));
 
         // the section decides about visibility too: clients that can't see the channel anymore get a delete, new ones
         // a create (at the right place). Only the clients that saw it before and after get a move.
@@ -100,8 +100,10 @@ public class ChannelService {
         webSocketService.getClientsInChannel(channel)
                 .forEach(client -> client.leaveChannel());
 
+        permissionOverwriteService.deleteAllOf(channel);
         section.getChannels().removeIf(c -> c.equals(channel));
         sectionRepository.save(section);
+        channelRepository.delete(channel);
 
         // the clients that could see the channel get a ChannelDeleteEvent
         webSocketConnectionService.serverStateChanged(null);

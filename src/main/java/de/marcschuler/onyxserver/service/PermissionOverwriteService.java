@@ -1,5 +1,8 @@
 package de.marcschuler.onyxserver.service;
 
+import de.marcschuler.onyxserver.data.Channel;
+import de.marcschuler.onyxserver.data.Group;
+import de.marcschuler.onyxserver.data.Section;
 import de.marcschuler.onyxserver.data.Server;
 import de.marcschuler.onyxserver.data.permission.PermissionOverwrite;
 import de.marcschuler.onyxserver.dto.data.PermissionOverwriteDTO;
@@ -60,6 +63,38 @@ public class PermissionOverwriteService {
         permissionOverwriteRepository.delete(overwrite);
         log.info("Deleted permission overwrite {} ({} {})", overwrite.getId(), overwrite.getScope(), overwrite.getSubject());
         applicationEventPublisher.publishEvent(ServerStateChangedEvent.all());
+    }
+
+    /*
+     * The database deletes the overwrites of a deleted section, channel or group itself (ON DELETE CASCADE).
+     * They still have to be removed through JPA first: overwrites already loaded in the persistence context
+     * (e.g. by the permission check of the same request) would otherwise reference a deleted entity and fail the flush
+     */
+
+    @Transactional
+    public void deleteAllOf(Channel channel) {
+        deleteAll(permissionOverwriteRepository.findByChannelIs(channel), "channel " + channel.getId());
+    }
+
+    /**
+     * Also deletes the overwrites of the channels in the section
+     */
+    @Transactional
+    public void deleteAllOf(Section section) {
+        section.getChannels().forEach(this::deleteAllOf);
+        deleteAll(permissionOverwriteRepository.findBySectionIs(section), "section " + section.getId());
+    }
+
+    @Transactional
+    public void deleteAllOf(Group group) {
+        deleteAll(permissionOverwriteRepository.findByGroupIs(group), "group " + group.getId());
+    }
+
+    private void deleteAll(List<PermissionOverwrite> overwrites, String owner) {
+        if (overwrites.isEmpty())
+            return;
+        permissionOverwriteRepository.deleteAll(overwrites);
+        log.info("Deleted {} permission overwrites of {}", overwrites.size(), owner);
     }
 
     /**

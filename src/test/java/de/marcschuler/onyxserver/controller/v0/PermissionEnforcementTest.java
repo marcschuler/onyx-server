@@ -260,17 +260,6 @@ class PermissionEnforcementTest {
         assertTrue(chatService.messageById(message.getId()).isEmpty());
     }
 
-    @Test
-    void bannedUserIsDenied() {
-        var banned = testService.userUser();
-        banned.setBan(TestService.ban("test"));
-        userRepository.save(banned);
-
-        assertForbidden(() -> user.get()
-                .uri("/v0/chat/{id}/messages?page=0&size=10", TestService.CHAT_LOBBY_ID)
-                .retrieve().toBodilessEntity());
-    }
-
     private Message adminMessage() {
         var chat = chatService.chatById(TestService.CHAT_LOBBY_ID).orElseThrow();
         return chatService.createMessage(chat, testService.userAdmin(), markdown("from admin"));

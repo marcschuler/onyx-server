@@ -9,13 +9,10 @@ import de.marcschuler.onyxserver.data.Channel;
 import de.marcschuler.onyxserver.repository.ChannelRepository;
 import de.marcschuler.onyxserver.service.ChannelService;
 import de.marcschuler.onyxserver.service.CryptoService;
-import de.marcschuler.onyxserver.webclient.messages.client.ClientChannelJoinEvent;
-import de.marcschuler.onyxserver.webclient.messages.client.ClientChannelJoinRequest;
-import de.marcschuler.onyxserver.webclient.messages.client.ClientChannelLeaveEvent;
-import de.marcschuler.onyxserver.webclient.messages.client.ClientChannelLeaveRequest;
+import de.marcschuler.onyxserver.webclient.messages.client.*;
 import de.marcschuler.onyxserver.webclient.messages.error.NoPermissionMessage;
 import de.marcschuler.onyxserver.webclient.messages.peer.IceServerMessage;
-import de.marcschuler.onyxserver.webclient.messages.server.ServerTreeChangeMessage;
+import de.marcschuler.onyxserver.webclient.messages.server.ServerStateMessage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -68,7 +65,7 @@ public class SimpleConnectionIntegrationTest {
     @Test
     void testLoginAndReceiveServerTree() throws InterruptedException {
         client.recv(IceServerMessage.class);
-        var tree = client.recv(ServerTreeChangeMessage.class);
+        var tree = client.recv(ServerStateMessage.class);
         assertNotNull(tree, "tree exists");
         assertEquals(3, tree.sections().size(), "three sections");
     }
@@ -79,7 +76,7 @@ public class SimpleConnectionIntegrationTest {
 
         //login
         client.recv(IceServerMessage.class);
-        var tree = client.recv(ServerTreeChangeMessage.class);
+        var tree = client.recv(ServerStateMessage.class);
 
 
         var firstChannel = tree.sections().getFirst().getChannels().getFirst();
@@ -106,6 +103,31 @@ public class SimpleConnectionIntegrationTest {
         client.recvNothing();
     }
 
+    /**
+     * The other client connects after the state of the first one was calculated, then joins a channel:
+     * the first client must still see the join (it is no new user to its state), and the leave on disconnect
+     */
+    @Test
+    void testUserConnectedLaterJoinsAndDisconnects() throws Exception {
+        client.recv(IceServerMessage.class);
+        var tree = client.recv(ServerStateMessage.class);
+        var firstChannel = tree.sections().getFirst().getChannels().getFirst();
+
+        var other = integrationHelper.quickConnect("other", port);
+        var otherId = cryptoService.generateKeyId(other.getKeyPair());
+        client.recv(ClientServerJoinEvent.class);
+
+        other.sendMessage(new ClientChannelJoinRequest(firstChannel.getId()));
+        var joinEvent = client.recv(ClientChannelJoinEvent.class);
+        assertEquals(otherId, joinEvent.userId());
+        assertEquals(firstChannel.getId(), joinEvent.channelId());
+
+        other.close();
+        var leaveEvent = client.recv(ClientChannelLeaveEvent.class);
+        assertEquals(otherId, leaveEvent.userId());
+        assertEquals(otherId, client.recv(ClientServerLeaveEvent.class).userId());
+    }
+
     @Test
     void testJoinChannelVoiceModeNone() throws InterruptedException, JacksonException {
         var channel = channelService.get(TestService.CHANNEL_LOBBY_ID).orElseThrow();
@@ -113,7 +135,7 @@ public class SimpleConnectionIntegrationTest {
         channelRepository.save(channel);
 
         client.recv(IceServerMessage.class);
-        var tree = client.recv(ServerTreeChangeMessage.class);
+        var tree = client.recv(ServerStateMessage.class);
 
         var firstChannel = tree.sections().getFirst().getChannels().getFirst();
         client.sendMessage(new ClientChannelJoinRequest(firstChannel.getId()));

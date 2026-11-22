@@ -136,7 +136,7 @@ public class SteamWebClient {
                 int communityvisibilitystate,
                 int profilestate,
                 String personaname,
-                long lastlogoff,
+                Long lastlogoff,
                 String profileurl,
                 String avatar,
                 String avatarmedium,

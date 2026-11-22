@@ -35,9 +35,8 @@ public class FileAccessService {
      *                                 Both are answered the same, so nobody can find out if a file exists
      */
     public File getReadable(UUID fileId, @Nullable User user) {
-        var viewer = requireAuthenticated(user);
         return fileService.get(fileId)
-                .filter(file -> canRead(viewer, file))
+                .filter(file -> canRead(user, file))
                 .orElseThrow(FileAccessService::notFound);
     }
 
@@ -48,16 +47,17 @@ public class FileAccessService {
      * @throws ResponseStatusException 401 if not authenticated, 404 if the user can not see the file
      */
     public void checkRead(@Nullable User user, File file) {
-        if (!canRead(requireAuthenticated(user), file))
+        if (!canRead(user, file))
             throw notFound();
     }
 
     public boolean canRead(User user, File file) {
         return switch (file.getScope()) {
-            case UNATTACHED -> file.isOwnedBy(user);
-            case CHAT -> canReadChat(user, file.getChat());
+            case UNATTACHED -> file.isOwnedBy(requireAuthenticated(user));
+            case CHAT -> canReadChat(requireAuthenticated(user), file.getChat());
             // everyone who is logged in can see the server, the users and the groups
-            case SERVER, USER_AVATAR, GROUP_ICON -> true;
+            case USER_AVATAR -> requireAuthenticated(user) != null;
+            case SERVER, GROUP_ICON -> true;
         };
     }
 

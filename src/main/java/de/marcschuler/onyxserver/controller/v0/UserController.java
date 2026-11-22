@@ -3,6 +3,7 @@ package de.marcschuler.onyxserver.controller.v0;
 import de.marcschuler.onyxserver.config.SecurityConfig;
 import de.marcschuler.onyxserver.data.file.FileScope;
 import de.marcschuler.onyxserver.data.permission.Permission;
+import de.marcschuler.onyxserver.dto.BanRequestDTO;
 import de.marcschuler.onyxserver.dto.InviteResponseDto;
 import de.marcschuler.onyxserver.dto.KickRequestDTO;
 import de.marcschuler.onyxserver.dto.data.FileDTO;
@@ -12,7 +13,7 @@ import de.marcschuler.onyxserver.mapper.GroupMapper;
 import de.marcschuler.onyxserver.mapper.ServerMapper;
 import de.marcschuler.onyxserver.service.*;
 import de.marcschuler.onyxserver.service.websocket.WebSocketConnectionService;
-import jakarta.annotation.Nullable;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.apache.tomcat.util.http.fileupload.FileUploadException;
 import org.springframework.http.HttpStatus;
@@ -83,13 +84,17 @@ public class UserController {
         client.kick(kickRequestDTO.getReason(), kickRequestDTO.getMessage());
     }
 
+    /**
+     * Bans a user: temporary if the body has a duration (USER_BAN_TEMPORARY), otherwise permanent (USER_BAN_PERMANENT).
+     * The body is required, {@code {}} is a permanent ban without reason
+     */
     @PutMapping("{id}/state/ban")
-    public UserExtendedDTO ban(@PathVariable String id, @RequestBody(required = false) @Nullable String message, @AuthenticationPrincipal SecurityConfig.AuthenticatedUser authUser) {
-        // bans from this endpoint have no end
-        permissionService.checkControllerAccess(null, Permission.USER_BAN_PERMANENT);
+    public UserExtendedDTO ban(@PathVariable String id, @RequestBody @Valid BanRequestDTO banRequest, @AuthenticationPrincipal SecurityConfig.AuthenticatedUser authUser) {
+        var duration = banRequest.getDuration();
+        permissionService.checkControllerAccess(null, duration != null ? Permission.USER_BAN_TEMPORARY : Permission.USER_BAN_PERMANENT);
 
         var user = userService.findById(id).orElseThrow();
-        userService.ban(user, message, authUser.user());
+        userService.ban(user, banRequest.getReason(), duration, authUser.user());
         return serverMapper.mapToDTOExtended(user);
     }
 
@@ -107,8 +112,7 @@ public class UserController {
     public UserExtendedDTO active(@PathVariable String id) {
         permissionService.checkControllerAccess(null, null, Permission.USER_ACTIVATE);
         var user = userService.findById(id).orElseThrow();
-        user.setPendingAccess(false);
-        userService.save(user);
+        userService.activate(user);
         return serverMapper.mapToDTOExtended(user);
     }
 
@@ -120,8 +124,7 @@ public class UserController {
 
         var user = userService.findById(id).orElseThrow();
         var group = groupService.get(groupId).orElseThrow();
-        user.getGroups().add(group);
-        userService.save(user);
+        userService.addGroup(user, group);
         return groupMapper.mapToDTO(user.getGroups());
     }
 
@@ -132,10 +135,7 @@ public class UserController {
 
         var user = userService.findById(id).orElseThrow();
         var group = groupService.get(groupId).orElseThrow();
-        if (!user.getGroups().remove(group)) {
-            throw new IllegalStateException("User is not in group");
-        }
-        userService.save(user);
+        userService.removeGroup(user, group);
         return groupMapper.mapToDTO(user.getGroups());
     }
 

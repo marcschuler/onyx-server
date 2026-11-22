@@ -9,10 +9,13 @@ import de.marcschuler.onyxserver.data.permission.ResourceLimit;
 import de.marcschuler.onyxserver.dto.data.PermissionOverwriteDTO;
 import de.marcschuler.onyxserver.repository.PermissionOverwriteRepository;
 import de.marcschuler.onyxserver.repository.TagRepository;
+import de.marcschuler.onyxserver.service.websocket.ServerStateChangedEvent;
 import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -26,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @OnyxTest
 @Transactional
+@RecordApplicationEvents
 class PermissionOverwriteServiceTest {
 
     @Autowired
@@ -38,6 +42,8 @@ class PermissionOverwriteServiceTest {
     private ServerService serverService;
     @Autowired
     private TestService testService;
+    @Autowired
+    private ApplicationEvents applicationEvents;
 
     @Test
     void allReturnsTheOverwritesOfTheServer() {
@@ -63,6 +69,7 @@ class PermissionOverwriteServiceTest {
         assertEquals(Set.of(CHANNEL_CHAT_WRITE), stored.getAllow());
         assertEquals(Set.of(CHANNEL_CHAT_REACT), stored.getDeny());
         assertEquals(Map.of(ResourceLimit.UPLOAD_MAX_BYTES, 1234L), stored.getLimits());
+        assertEquals(1, applicationEvents.stream(ServerStateChangedEvent.class).count(), "clients are updated");
     }
 
     @Test
@@ -143,6 +150,7 @@ class PermissionOverwriteServiceTest {
         permissionOverwriteService.delete(overwrite);
 
         assertTrue(permissionOverwriteRepository.findById(overwrite.getId()).isEmpty());
+        assertEquals(List.of(ServerStateChangedEvent.all()), applicationEvents.stream(ServerStateChangedEvent.class).toList());
     }
 
     /**

@@ -1,5 +1,6 @@
 package de.marcschuler.onyxserver.webclient.handler;
 
+import de.marcschuler.onyxserver.error.webclient.PermissionDeniedException;
 import de.marcschuler.onyxserver.service.websocket.WebSocketConnectionService;
 import de.marcschuler.onyxserver.webclient.ClientMessage;
 import de.marcschuler.onyxserver.webclient.messages.peer.PeerAnswer;
@@ -8,8 +9,8 @@ import de.marcschuler.onyxserver.webclient.messages.peer.PeerOffer;
 import de.marcschuler.onyxserver.webclient.messages.peer.PeerOfferForward;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.event.EventListener;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import java.util.UUID;
@@ -38,6 +39,7 @@ public class PeerEventHandler {
         var clientToChannel = clientTo.getChannelId();
         if (!inSameChannel(clientFromChannel, clientToChannel)) {
             log.warn("Client tried to connect without being in the same channel {}<->{}", clientFromChannel, clientToChannel);
+            throw new PermissionDeniedException("Peers are not in the same channel", null);
         }
         clientTo.send(forwardEvent);
     }
@@ -53,6 +55,7 @@ public class PeerEventHandler {
         var clientToChannel = clientTo.getChannelId();
         if (!inSameChannel(clientFromChannel, clientToChannel)) {
             log.warn("Client tried to answer without being in the same channel {}<->{}", clientFromChannel, clientToChannel);
+            throw new PermissionDeniedException("Peers are not in the same channel", null);
         }
         clientTo.send(forwardEvent);
     }

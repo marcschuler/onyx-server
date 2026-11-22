@@ -4,13 +4,12 @@ import de.marcschuler.onyxserver.OnyxTest;
 import de.marcschuler.onyxserver.TestService;
 import de.marcschuler.onyxserver.data.Channel;
 import de.marcschuler.onyxserver.dto.data.MessageDTO;
-import de.marcschuler.onyxserver.dto.data.message.MessageReactionDTO;
 import de.marcschuler.onyxserver.dto.data.message.MarkdownMessageContentDTO;
 import de.marcschuler.onyxserver.dto.data.message.MessageCreationDTO;
+import de.marcschuler.onyxserver.dto.data.message.MessageReactionDTO;
 import de.marcschuler.onyxserver.repository.ChannelRepository;
 import de.marcschuler.onyxserver.service.ChannelService;
 import de.marcschuler.onyxserver.service.websocket.WebSocketConnectionService;
-import de.marcschuler.onyxserver.webclient.WebClient;
 import de.marcschuler.onyxserver.webclient.messages.chat.ChatMessageEvent;
 import de.marcschuler.onyxserver.webclient.messages.chat.MessageReactionAddEvent;
 import de.marcschuler.onyxserver.webclient.messages.chat.MessageReactionRemoveEvent;
@@ -31,8 +30,9 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.isA;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @OnyxTest
@@ -90,9 +90,6 @@ class ChatControllerTest {
         var creationDTO = new MessageCreationDTO();
         creationDTO.setContent(List.of(markdown));
 
-        var client = mock(WebClient.class);
-        when(webSocketConnectionService.clients()).thenReturn(List.of(client));
-
         var message = restClient.post()
                 .uri("/v0/chat/{id}/message", TestService.CHAT_LOBBY_ID)
                 .body(creationDTO)
@@ -100,7 +97,8 @@ class ChatControllerTest {
                 .body(String.class);
         assertNotNull(message);
 
-        verify(client).send(isA(ChatMessageEvent.class));
+        // only to the clients that can read the chat of the channel
+        verify(webSocketConnectionService).sendToClientsReading(eq(TestService.CHANNEL_LOBBY_ID), isA(ChatMessageEvent.class));
     }
 
     @Test
@@ -119,7 +117,7 @@ class ChatControllerTest {
                         .body(String.class)
         );
 
-        verify(webSocketConnectionService, never()).clients();
+        verify(webSocketConnectionService, never()).sendToClientsReading(any(), any());
     }
 
     @Test
@@ -135,9 +133,6 @@ class ChatControllerTest {
         var creationDTO = new MessageCreationDTO();
         creationDTO.setContent(List.of(markdown));
 
-        var client = mock(WebClient.class);
-        when(webSocketConnectionService.clients()).thenReturn(List.of(client));
-
         var message = restClient.post()
                 .uri("/v0/chat/{id}/message", channel.getChat().getId())
                 .body(creationDTO)
@@ -146,7 +141,7 @@ class ChatControllerTest {
         assertNotNull(message);
         assertNotNull(message.getId());
 
-        verify(client).send(isA(ChatMessageEvent.class));
+        verify(webSocketConnectionService).sendToClientsReading(eq(channel.getId()), isA(ChatMessageEvent.class));
 
         assertFalse(containsMessage(channel.getChat().getId(), message.getId()));
     }
@@ -185,7 +180,7 @@ class ChatControllerTest {
         assertNotNull(reaction);
         assertNotNull(reaction.getId());
         assertEquals("👍", reaction.getEmoji());
-        verify(webSocketConnectionService).sendToAll(isA(MessageReactionAddEvent.class));
+        verify(webSocketConnectionService).sendToClientsReading(eq(TestService.CHANNEL_LOBBY_ID), isA(MessageReactionAddEvent.class));
 
         // reacting twice with the same emoji keeps the first reaction
         var again = addReaction(message.getId(), "👍");
@@ -196,7 +191,7 @@ class ChatControllerTest {
                 .uri("/v0/chat/{id}/message/{messageId}/reaction?emoji={emoji}", TestService.CHAT_LOBBY_ID, message.getId(), "👍")
                 .retrieve()
                 .toBodilessEntity();
-        verify(webSocketConnectionService).sendToAll(isA(MessageReactionRemoveEvent.class));
+        verify(webSocketConnectionService).sendToClientsReading(eq(TestService.CHANNEL_LOBBY_ID), isA(MessageReactionRemoveEvent.class));
     }
 
     @Test

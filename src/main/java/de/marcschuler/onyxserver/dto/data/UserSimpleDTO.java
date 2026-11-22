@@ -15,7 +15,7 @@ public class UserSimpleDTO {
     private Map<String,Object> publicKey;
     @NotNull
     private String username;
-    private String avatarId;
+    private FileDTO avatar;
 
     @NotNull
     private List<GroupDTO> groups;

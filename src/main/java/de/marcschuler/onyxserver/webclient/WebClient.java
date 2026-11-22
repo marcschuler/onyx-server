@@ -5,10 +5,9 @@ import de.marcschuler.onyxserver.Util;
 import de.marcschuler.onyxserver.data.Channel;
 import de.marcschuler.onyxserver.error.webclient.PermissionDeniedException;
 import de.marcschuler.onyxserver.service.gameintegration.Game;
+import de.marcschuler.onyxserver.service.websocket.ServerStateChangedEvent;
 import de.marcschuler.onyxserver.service.websocket.WebSocketConnectionService;
 import de.marcschuler.onyxserver.webclient.messages.MessageBody;
-import de.marcschuler.onyxserver.webclient.messages.client.ClientChannelJoinEvent;
-import de.marcschuler.onyxserver.webclient.messages.client.ClientChannelLeaveEvent;
 import de.marcschuler.onyxserver.webclient.messages.connection.ClientKickEvent;
 import de.marcschuler.onyxserver.webclient.messages.connection.KickedEvent;
 import de.marcschuler.onyxserver.webclient.messages.gameintegration.GameIntegrationUpdate;
@@ -45,6 +44,10 @@ public class WebClient {
     @Setter
     private WebClientState state;
 
+    @Getter
+    @Setter
+    private ClientVisibleServerState serverState;
+
     /**
      * The voice channel the client is in, changed with {@link #joinChannel} and {@link #leaveChannel}
      */
@@ -65,7 +68,7 @@ public class WebClient {
 
     /**
      * Takes the entity, so a caller has to load the channel first and can't join one that doesn't exist.
-     * Only its id is kept.
+     * Only its id is kept. Only clients that can see the channel are told, see {@link ServerStateChangedEvent}
      */
     public void joinChannel(@NonNull Channel channel) throws PermissionDeniedException {
         var newChannelId = channel.getId();
@@ -74,16 +77,19 @@ public class WebClient {
             return;
         }
         this.channelId = newChannelId;
-        webSocketConnectionService.sendToAll(new ClientChannelJoinEvent(userId, newChannelId));
+        webSocketConnectionService.serverStateChanged(null);
     }
 
+    /**
+     * Only clients that could see the channel are told, see {@link ServerStateChangedEvent}
+     */
     public void leaveChannel() {
         if (channelId == null) {
             log.warn("Client {} already is in no channel", this);
             return;
         }
         this.channelId = null;
-        webSocketConnectionService.sendToAll(new ClientChannelLeaveEvent(userId));
+        webSocketConnectionService.serverStateChanged(null);
     }
 
     /**

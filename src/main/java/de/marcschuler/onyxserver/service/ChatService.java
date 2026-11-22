@@ -4,7 +4,6 @@ import de.marcschuler.onyxserver.data.Channel;
 import de.marcschuler.onyxserver.data.Chat;
 import de.marcschuler.onyxserver.data.User;
 import de.marcschuler.onyxserver.data.file.FileScope;
-import de.marcschuler.onyxserver.data.id.UuidV7;
 import de.marcschuler.onyxserver.data.message.*;
 import de.marcschuler.onyxserver.dto.data.message.*;
 import de.marcschuler.onyxserver.error.ChatDisabledException;
@@ -21,6 +20,7 @@ import de.marcschuler.onyxserver.webclient.messages.chat.MessageReactionAddEvent
 import de.marcschuler.onyxserver.webclient.messages.chat.MessageReactionRemoveEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.id.uuid.UuidVersion7Strategy;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -67,7 +67,6 @@ public class ChatService {
     public Message createMessage(Chat chat, User user, MessageCreationDTO messageCreationDTO) {
         var message = new Message();
         message.setChat(chat);
-        message.setId(UuidV7.generate());
         message.setUser(user);
         message.setContent(
                 messageCreationDTO.getContent().stream()
@@ -77,13 +76,16 @@ public class ChatService {
             message.setRepliesTo(messageById(messageCreationDTO.getRepliesTo()).orElseThrow());
 
         // check the chat state of the channel
+        var channel = getChannelForChat(chat);
         boolean temporary = false;
-        switch (getChannelForChat(chat).getChatMode()) {
+        switch (channel.getChatMode()) {
             case NONE -> {
                 throw new ChatDisabledException();
             }
             case TEMPORARY -> {
                 temporary = true;
+                // never saved, so Hibernate does not generate the id
+                message.setId(UuidVersion7Strategy.INSTANCE.generateUuid(null));
             }
             case FULL -> {
             }
@@ -99,9 +101,8 @@ public class ChatService {
         var messageDto = messageMapper.mapToDTO(message);
         if (temporary)
             messageDto.setTemporary(true);
-        var chatMessageEvent = new ChatMessageEvent(chat.getId(), messageDto);
-        this.webSocketConnectionService.clients()
-                .forEach(client -> client.send(chatMessageEvent));
+        // only clients that can read the chat
+        webSocketConnectionService.sendToClientsReading(channel.getId(), new ChatMessageEvent(chat.getId(), messageDto));
         return message;
     }
 
@@ -166,7 +167,7 @@ public class ChatService {
     public void deleteMessage(Chat chat, Message message) {
         chat.getMessages().removeIf(m -> m.getId().equals(message.getId()));
         chatRepository.save(chat);
-        this.webSocketConnectionService.sendToAll(new MessageDeleteEvent(message.getId()));
+        webSocketConnectionService.sendToClientsReading(getChannelForChat(chat).getId(), new MessageDeleteEvent(message.getId()));
     }
 
     /**
@@ -203,7 +204,7 @@ public class ChatService {
         var saved = message.getReactions().stream()
                 .filter(r -> r.getUser().getId().equals(user.getId()) && r.getEmoji().equals(e))
                 .findAny().orElseThrow();
-        webSocketConnectionService.sendToAll(
+        webSocketConnectionService.sendToClientsReading(getChannelForChat(message.getChat()).getId(),
                 new MessageReactionAddEvent(message.getChat().getId(), messageMapper.mapToDTO(saved)));
         return saved;
     }
@@ -221,7 +222,7 @@ public class ChatService {
             return;
         message.getReactions().remove(reaction.get());
         messageRepository.save(message);
-        webSocketConnectionService.sendToAll(
+        webSocketConnectionService.sendToClientsReading(getChannelForChat(message.getChat()).getId(),
                 new MessageReactionRemoveEvent(message.getChat().getId(), message.getId(), reaction.get().getId()));
     }
 }

@@ -4,6 +4,7 @@ import de.marcschuler.onyxserver.OnyxTest;
 import de.marcschuler.onyxserver.TestService;
 import de.marcschuler.onyxserver.data.User;
 import de.marcschuler.onyxserver.data.message.Message;
+import de.marcschuler.onyxserver.dto.BanRequestDTO;
 import de.marcschuler.onyxserver.dto.GroupCreateDTO;
 import de.marcschuler.onyxserver.dto.SectionCreateDTO;
 import de.marcschuler.onyxserver.dto.ServerPasswordRequest;
@@ -28,6 +29,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -113,6 +115,7 @@ class PermissionEnforcementTest {
     void userCannotModerate() {
         assertForbidden(() -> user.put()
                 .uri("/v0/user/{id}/state/ban", TestService.USER_ADMIN_ID)
+                .body(new BanRequestDTO())
                 .retrieve().toBodilessEntity());
         assertForbidden(() -> user.put()
                 .uri("/v0/user/{id}/groups/{groupId}", TestService.USER_USER_ID, TestService.GROUP_ADMIN_ID)
@@ -129,6 +132,32 @@ class PermissionEnforcementTest {
 
         assertForbidden(() -> user.put()
                 .uri("/v0/user/{id}/state/ban", TestService.USER_ADMIN_ID)
+                .body(new BanRequestDTO())
+                .retrieve().toBodilessEntity());
+    }
+
+    @Test
+    void temporaryBanPermissionAllowsTemporaryBans() {
+        testService.addGroup(testService.userUser(), testService.groupMod());
+        var request = new BanRequestDTO();
+        request.setDuration(Duration.ofMinutes(10));
+
+        user.put()
+                .uri("/v0/user/{id}/state/ban", TestService.USER_ADMIN_ID)
+                .body(request)
+                .retrieve().toBodilessEntity();
+
+        assertTrue(userRepository.findById(TestService.USER_ADMIN_ID).orElseThrow().isBanned());
+    }
+
+    @Test
+    void userCannotBanTemporary() {
+        var request = new BanRequestDTO();
+        request.setDuration(Duration.ofMinutes(10));
+
+        assertForbidden(() -> user.put()
+                .uri("/v0/user/{id}/state/ban", TestService.USER_ADMIN_ID)
+                .body(request)
                 .retrieve().toBodilessEntity());
     }
 

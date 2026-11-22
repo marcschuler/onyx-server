@@ -41,6 +41,7 @@ onyx:
     expire-login: 1m
     jwt:
       expiration: 5m
+      expiration-file: 24h
       refresh: 4m
   storage:
     path: /data

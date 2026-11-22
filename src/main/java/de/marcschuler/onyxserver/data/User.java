@@ -57,9 +57,9 @@ public class User {
     private boolean owner;
 
     /**
-     * @return true if the user is banned
+     * @return true if the user is banned: permanently, or temporary and the ban has not ended yet
      */
     public boolean isBanned() {
-        return ban != null;
+        return ban != null && (ban.getBannedUntil() == null || ban.getBannedUntil().isAfter(Instant.now()));
     }
 }

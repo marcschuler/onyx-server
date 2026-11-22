@@ -2,6 +2,7 @@ package de.marcschuler.onyxserver.controller.v0;
 
 import de.marcschuler.onyxserver.OnyxTest;
 import de.marcschuler.onyxserver.TestService;
+import de.marcschuler.onyxserver.dto.BanRequestDTO;
 import de.marcschuler.onyxserver.dto.InviteResponseDto;
 import de.marcschuler.onyxserver.dto.KickRequestDTO;
 import de.marcschuler.onyxserver.dto.data.*;
@@ -21,6 +22,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -80,6 +82,7 @@ class UserControllerTest {
     void testBanAndUnban() {
         var banned = adminClient.put()
                 .uri("/v0/user/{id}/state/ban", TestService.USER_USER_ID)
+                .body(new BanRequestDTO())
                 .retrieve()
                 .body(UserExtendedDTO.class);
         assertNotNull(banned);
@@ -92,6 +95,57 @@ class UserControllerTest {
                 .body(UserExtendedDTO.class);
         assertNotNull(unbanned);
         assertNull(unbanned.getBan(), "user is unbanned");
+    }
+
+    @Test
+    void testTemporaryBan() {
+        var request = new BanRequestDTO();
+        request.setReason("spam");
+        request.setDuration(Duration.ofHours(2));
+
+        var banned = adminClient.put()
+                .uri("/v0/user/{id}/state/ban", TestService.USER_USER_ID)
+                .body(request)
+                .retrieve()
+                .body(UserExtendedDTO.class);
+
+        assertNotNull(banned);
+        assertEquals("spam", banned.getBan().getReason());
+        assertNotNull(banned.getBan().getBannedUntil(), "temporary");
+        assertEquals(Duration.ofHours(2), Duration.between(banned.getBan().getBannedAt(), banned.getBan().getBannedUntil()));
+        assertTrue(userRepository.findById(TestService.USER_USER_ID).orElseThrow().isBanned());
+    }
+
+    @Test
+    void testPermanentBanWithReason() {
+        var request = new BanRequestDTO();
+        request.setReason("for good");
+
+        var banned = adminClient.put()
+                .uri("/v0/user/{id}/state/ban", TestService.USER_USER_ID)
+                .body(request)
+                .retrieve()
+                .body(UserExtendedDTO.class);
+
+        assertNotNull(banned);
+        assertEquals("for good", banned.getBan().getReason());
+        assertNull(banned.getBan().getBannedUntil(), "permanent");
+    }
+
+    @Test
+    void testBanWithoutPositiveDurationIsRejected() {
+        for (var duration : List.of(Duration.ZERO, Duration.ofMinutes(-5))) {
+            var request = new BanRequestDTO();
+            request.setDuration(duration);
+
+            var exception = assertThrows(HttpClientErrorException.class, () -> adminClient.put()
+                    .uri("/v0/user/{id}/state/ban", TestService.USER_USER_ID)
+                    .body(request)
+                    .retrieve()
+                    .toBodilessEntity(), duration.toString());
+            assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode(), duration.toString());
+        }
+        assertFalse(userRepository.findById(TestService.USER_USER_ID).orElseThrow().isBanned());
     }
 
     @Test

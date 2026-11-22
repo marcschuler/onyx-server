@@ -11,8 +11,6 @@ import de.marcschuler.onyxserver.repository.SectionRepository;
 import de.marcschuler.onyxserver.service.websocket.WebSocketConnectionService;
 import de.marcschuler.onyxserver.service.websocket.WebSocketService;
 import de.marcschuler.onyxserver.webclient.messages.channel.ChannelChangeEvent;
-import de.marcschuler.onyxserver.webclient.messages.channel.ChannelCreateEvent;
-import de.marcschuler.onyxserver.webclient.messages.channel.ChannelDeleteEvent;
 import de.marcschuler.onyxserver.webclient.messages.channel.ChannelMoveEvent;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -46,10 +44,8 @@ public class ChannelService {
         section.getChannels().add(channel);
         channel = channelRepository.save(channel);
         sectionRepository.save(section);
-        webSocketConnectionService.sendToAll(new ChannelCreateEvent(
-                section.getId(), section.getChannels().indexOf(channel),
-                serverMapper.mapToDTO(channel)
-        ));
+        // the clients that can see the channel get a ChannelCreateEvent
+        webSocketConnectionService.serverStateChanged(null);
         log.info("Creating channel {} ({})", channel.getName(), channel.getId());
         return channel;
     }
@@ -63,9 +59,13 @@ public class ChannelService {
         var section = channel.getSection();
         Util.reorder(section.getChannels(), channel, newOrder);
         sectionRepository.save(section);
-        webSocketConnectionService.sendToAll(new ChannelMoveEvent(
-                channel.getId(), newOrder, null
-        ));
+
+        // directly, not as event: the states must have the new order before the move is sent.
+        // The diff sends nothing, reordering changes no visibility
+        webSocketService.updateAllClientServerState();
+        // the order among the channels the client sees, not of the server
+        webSocketConnectionService.sendToClientsSeeingChannel(channel.getId(), client ->
+                new ChannelMoveEvent(channel.getId(), client.getServerState().channelOrder(channel.getId()), null));
     }
 
     public void move(Channel channel, Section newSection, int newOrder) {
@@ -83,9 +83,15 @@ public class ChannelService {
         oldSection.getChannels().remove(channel);
         sectionRepository.save(oldSection);
 
-        webSocketConnectionService.sendToAll(
-                new ChannelMoveEvent(channel.getId(), newOrder, newSection.getId())
-        );
+        // the section decides about visibility too: clients that can't see the channel anymore get a delete, new ones
+        // a create (at the right place). Only the clients that saw it before and after get a move.
+        // Directly, not as event: the states must be updated before the move is sent
+        var sawBefore = webSocketConnectionService.clientsSeeingChannel(channel.getId());
+        webSocketService.updateAllClientServerState();
+        sawBefore.stream()
+                .filter(client -> client.getServerState().seesChannel(channel.getId()))
+                .forEach(client -> client.send(new ChannelMoveEvent(channel.getId(),
+                        client.getServerState().channelOrder(channel.getId()), newSection.getId())));
     }
 
     public void delete(Channel channel) {
@@ -97,14 +103,16 @@ public class ChannelService {
         section.getChannels().removeIf(c -> c.equals(channel));
         sectionRepository.save(section);
 
-        webSocketConnectionService.sendToAll(new ChannelDeleteEvent(channel.getId()));
+        // the clients that could see the channel get a ChannelDeleteEvent
+        webSocketConnectionService.serverStateChanged(null);
         log.info("Removed channel {}:{}", channel.getId(), channel.getName());
     }
 
     public void edit(Channel channel, ChannelDTO channelDTO) {
         serverMapper.update(channel, channelDTO);
         channelRepository.save(channel);
-        webSocketConnectionService.sendToAll(new ChannelChangeEvent(serverMapper.mapToDTO(channel)));
+        var channelDto = serverMapper.mapToDTO(channel);
+        webSocketConnectionService.sendToClientsSeeingChannel(channel.getId(), client -> new ChannelChangeEvent(channelDto));
 
         //if voice not allowed (anymore), remove all existing users
         if (channel.getVoiceMode() == Channel.VoiceMode.NONE) {

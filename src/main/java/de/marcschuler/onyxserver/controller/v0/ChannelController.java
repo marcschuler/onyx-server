@@ -28,8 +28,9 @@ public class ChannelController implements OrderableController {
 
     @GetMapping("{id}")
     public ChannelDTO channel(@PathVariable UUID id) {
-        return channelService.get(id).map(serverMapper::mapToDTO)
-                .orElseThrow();
+        var channel = channelService.get(id).orElseThrow();
+        permissionService.checkControllerAccess(channel, Permission.CHANNEL_VIEW);
+        return serverMapper.mapToDTO(channel);
     }
 
     @PostMapping

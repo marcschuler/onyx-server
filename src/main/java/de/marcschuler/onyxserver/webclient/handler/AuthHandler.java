@@ -22,6 +22,7 @@ import de.marcschuler.onyxserver.webclient.messages.client.ClientServerJoinEvent
 import de.marcschuler.onyxserver.webclient.messages.peer.IceServerMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
@@ -29,6 +30,7 @@ import tools.jackson.core.JacksonException;
 import java.security.SignatureException;
 import java.text.ParseException;
 import java.time.Instant;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -99,6 +101,7 @@ public class AuthHandler {
         user.setUsername(username);
         user.setLastSeen(Instant.now());
         client.setState(WebClientState.LOGGED_IN);
+        client.setServerState(webSocketService.calculateServerStateForClient(client));
         userService.save(user);
 
         var otherClients = webSocketConnectionService.clients().stream()
@@ -111,7 +114,8 @@ public class AuthHandler {
                 serverMapper.mapToDTO(user),
                 otherClients.stream()
                         .filter(c -> otherUsers.containsKey(c.getUserId()))
-                        .map(c -> serverMapper.mapToOnlineDTO(otherUsers.get(c.getUserId()), c.getChannelId()))
+                        // the channel as the client sees it: null for a channel it can't see
+                        .map(c -> serverMapper.mapToOnlineDTO(otherUsers.get(c.getUserId()), visibleChannelOf(client, c.getUserId())))
                         .toList()
         );
         client.send(authSuccessEvent);
@@ -126,9 +130,17 @@ public class AuthHandler {
                 .filter(c -> c != client)
                 .forEach(c -> c.send(joinEvent));
 
-        //TODO deprecated
         var serverTreeChangeEvent = webSocketService.createServerTreeChangeEvent(client);
         client.send(serverTreeChangeEvent);
     }
 
+
+    /**
+     * The channel of the user as the client sees it, see {@link de.marcschuler.onyxserver.webclient.ClientVisibleServerState}
+     *
+     * @return null for no channel or one the client can't see
+     */
+    private static @Nullable UUID visibleChannelOf(WebClient client, String userId) {
+        return client.getServerState().getUsersInChannels().get(userId);
+    }
 }

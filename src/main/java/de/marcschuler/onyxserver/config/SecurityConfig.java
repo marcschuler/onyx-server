@@ -70,8 +70,9 @@ public class SecurityConfig {
             String userId;
             try {
                 userId = authService.verifyJWT(token);
-            } catch (JOSEException | ParseException e) {
-                throw new RuntimeException(e);
+            } catch (JOSEException | ParseException | SecurityException e) {
+                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid or expired token");
+                return;
             }
 
             var user = userService.findById(userId).orElseThrow();

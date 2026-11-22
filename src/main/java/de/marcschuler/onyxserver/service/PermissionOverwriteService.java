@@ -5,10 +5,12 @@ import de.marcschuler.onyxserver.data.permission.PermissionOverwrite;
 import de.marcschuler.onyxserver.dto.data.PermissionOverwriteDTO;
 import de.marcschuler.onyxserver.mapper.PermissionOverwriteMapper;
 import de.marcschuler.onyxserver.repository.PermissionOverwriteRepository;
+import de.marcschuler.onyxserver.service.websocket.ServerStateChangedEvent;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +29,7 @@ public class PermissionOverwriteService {
     private final PermissionOverwriteRepository permissionOverwriteRepository;
     private final PermissionOverwriteMapper permissionOverwriteMapper;
     private final Validator validator;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     /**
      * @return all overwrites of the server, unsorted (see {@link PermissionOverwrite#compareTo} for evaluation order)
@@ -56,6 +59,7 @@ public class PermissionOverwriteService {
     public void delete(PermissionOverwrite overwrite) {
         permissionOverwriteRepository.delete(overwrite);
         log.info("Deleted permission overwrite {} ({} {})", overwrite.getId(), overwrite.getScope(), overwrite.getSubject());
+        applicationEventPublisher.publishEvent(ServerStateChangedEvent.all());
     }
 
     /**
@@ -69,6 +73,8 @@ public class PermissionOverwriteService {
             throw new ConstraintViolationException(violations);
         var saved = permissionOverwriteRepository.save(overwrite);
         log.info("Saved permission overwrite {} ({} {})", saved.getId(), saved.getScope(), saved.getSubject());
+        // any overwrite can change what clients see. Handled after the commit
+        applicationEventPublisher.publishEvent(ServerStateChangedEvent.all());
         return saved;
     }
 }

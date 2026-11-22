@@ -6,8 +6,12 @@ import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.Ed25519Signer;
 import com.nimbusds.jose.crypto.Ed25519Verifier;
+import com.nimbusds.jwt.JWTClaimNames;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import com.nimbusds.jwt.proc.BadJWTException;
+import com.nimbusds.jwt.proc.DefaultJWTClaimsVerifier;
+import de.marcschuler.onyxserver.data.file.File;
 import de.marcschuler.onyxserver.dto.AuthChallenge;
 import de.marcschuler.onyxserver.dto.AuthChallengeProof;
 import de.marcschuler.onyxserver.dto.Challenge;
@@ -56,6 +60,8 @@ public class AuthService {
 
     @Value("${onyx.auth.jwt.expiration}")
     private Duration jwtExpiration;
+    @Value("${onyx.auth.jwt.expiration-file}")
+    private Duration jwtExpirationFile;
     @Value("${spring.application.name}")
     private String applicationName;
 
@@ -192,22 +198,41 @@ public class AuthService {
         return scheme + "://" + host + (port == -1 ? "" : ":" + port);
     }
 
+    static final String AUDIENCE_SESSION = "session";
+    static final String AUDIENCE_FILE = "file";
+
     /**
-     * Creates an jwt
+     * Creates a session jwt, sent as bearer token
      *
      * @param userId the id of the user
      * @return the jwt as string
      */
     public String createJWT(String userId) throws JOSEException {
+        return sign(userId, AUDIENCE_SESSION, jwtExpiration);
+    }
+
+    /**
+     * Creates a jwt that grants read access to exactly one file, for clients that can not send a bearer token.
+     * It is sent as query parameter, see {@link #verifyFileJWT(String)}
+     *
+     * @param file the file to grant access to
+     * @return the jwt as string
+     */
+    public String createFileJWT(File file) throws JOSEException {
+        return sign(file.getId().toString(), AUDIENCE_FILE, jwtExpirationFile);
+    }
+
+    private String sign(String subject, String audience, Duration lifetime) throws JOSEException {
         var header = new JWSHeader.Builder(JWSAlgorithm.EdDSA)
-                .keyID(userId)
                 .type(JOSEObjectType.JWT)
                 .build();
+        var now = Instant.now();
         var claims = new JWTClaimsSet.Builder()
-                .subject(userId)
+                .subject(subject)
+                .audience(audience)
                 .issuer(applicationName)
-                .issueTime(new Date())
-                .expirationTime(new Date(System.currentTimeMillis() + jwtExpiration.toMillis()))
+                .issueTime(Date.from(now))
+                .expirationTime(Date.from(now.plus(lifetime)))
                 .build();
 
         var signedJWT = new SignedJWT(header, claims);
@@ -216,20 +241,49 @@ public class AuthService {
     }
 
     /**
-     * Validates the jwt
+     * Validates a session jwt: signature, issuer, audience and expiration
      *
      * @param jwt the jwt
      * @return the user id (subject)
+     * @throws SecurityException if the jwt is invalid or expired
      */
     public String verifyJWT(String jwt) throws JOSEException, ParseException {
-        var parsed = SignedJWT.parse(jwt);
-        var valid = parsed.verify(new Ed25519Verifier(serverService.defaultServer().getKeys().toPublicJWK()));
-        if (!valid) {
-            log.error("No verifiable JWT: {}", jwt);
-            throw new SecurityException("Could not verify JWT");
-        }
+        return verify(jwt, AUDIENCE_SESSION);
+    }
 
-        return parsed.getJWTClaimsSet().getSubject();
+    /**
+     * Validates a file jwt: signature, issuer, audience and expiration
+     *
+     * @param jwt the jwt
+     * @return the id of the file this jwt grants access to
+     * @throws SecurityException if the jwt is invalid or expired
+     */
+    public UUID verifyFileJWT(String jwt) throws JOSEException, ParseException {
+        var subject = verify(jwt, AUDIENCE_FILE);
+        try {
+            return UUID.fromString(subject);
+        } catch (IllegalArgumentException e) {
+            throw new SecurityException("File JWT has no valid file id", e);
+        }
+    }
+
+    private String verify(String jwt, String audience) throws JOSEException, ParseException {
+        var parsed = SignedJWT.parse(jwt);
+        if (!JWSAlgorithm.EdDSA.equals(parsed.getHeader().getAlgorithm())
+                || !parsed.verify(new Ed25519Verifier(serverService.defaultServer().getKeys().toPublicJWK())))
+            throw new SecurityException("Could not verify JWT");
+
+        var claims = parsed.getJWTClaimsSet();
+        var verifier = new DefaultJWTClaimsVerifier<>(
+                audience,
+                new JWTClaimsSet.Builder().issuer(applicationName).build(),
+                Set.of(JWTClaimNames.SUBJECT, JWTClaimNames.EXPIRATION_TIME));
+        try {
+            verifier.verify(claims, null);
+        } catch (BadJWTException e) {
+            throw new SecurityException("Invalid JWT: " + e.getMessage(), e);
+        }
+        return claims.getSubject();
     }
 
 }

@@ -8,14 +8,11 @@ import de.marcschuler.onyxserver.dto.IceServer;
 import de.marcschuler.onyxserver.dto.SectionCreateDTO;
 import de.marcschuler.onyxserver.dto.data.*;
 import de.marcschuler.onyxserver.service.CryptoService;
-import de.marcschuler.onyxserver.service.websocket.WebSocketService;
 import de.marcschuler.onyxserver.webclient.WebClient;
-import de.marcschuler.onyxserver.webclient.messages.server.ServerTreeChangeMessage;
+import org.jspecify.annotations.Nullable;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
-import org.mapstruct.Named;
-import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.List;
@@ -27,21 +24,12 @@ public abstract class ServerMapper {
 
     @Autowired
     private CryptoService cryptoService;
+    @Autowired
+    private FileMapper fileMapper;
 
     /*
      * SERVER
      */
-
-    /**
-     *
-     * @param server the server
-     * @return the tree WITHOUT populated user lists. See {@link WebSocketService#createServerTreeChangeEvent(WebClient)} ()} for a fully populated list
-     */
-    @Mapping(target = "server", source = "server")
-    @Mapping(target = "users", source = "users")
-    @Mapping(target = "usersNotInChannel", source = "usersNotInChannel")
-    @Named("mapToChangeEvent")
-    public abstract ServerTreeChangeMessage mapToChangeEvent(Server server, List<UserSimpleDTO> users, List<UserSimpleDTO> usersNotInChannel);
 
     @Mapping(target = "chatId", source = "chat.id")
     public abstract ChannelExtendedDTO mapToDTOExtended(Channel channel);
@@ -73,7 +61,12 @@ public abstract class ServerMapper {
 
     public abstract SectionDTO mapToDTO(Section section);
 
+    /**
+     * Only the data of the section itself. The channels are changed by their own endpoints: a client only knows
+     * the channels it can see, taking its list would remove the others
+     */
     @Mapping(target = "id", ignore = true)
+    @Mapping(target = "channels", ignore = true)
     public abstract Section update(@MappingTarget Section section, SectionDTO dto);
 
     @Mapping(target = "chatId", source = "chat.id")
@@ -81,9 +74,12 @@ public abstract class ServerMapper {
 
     public abstract Channel mapFromDTO(ChannelDTO channel);
 
+    /**
+     * The id comes from the path, never from the body
+     */
+    @Mapping(target = "id", ignore = true)
     public abstract Channel update(@MappingTarget Channel channel, ChannelDTO channelDTO);
 
-    @Mapping(target = "avatarId", source = "avatar.id")
     public abstract UserSimpleDTO mapToDTO(User user);
 
     /**
@@ -108,7 +104,9 @@ public abstract class ServerMapper {
     /**
      * OTHER
      */
-    public abstract FileDTO mapToDTO(File file);
+    public FileDTO mapToDTO(File file) {
+        return fileMapper.mapToDTO(file);
+    }
 
     Map<String, Object> mapKeyToJWKString(OctetKeyPair keyPair) {
         return keyPair.toJSONObject();

@@ -1,10 +1,6 @@
 package de.marcschuler.onyxserver.config.liquibase;
 
-import de.marcschuler.onyxserver.data.Channel;
-import de.marcschuler.onyxserver.data.Group;
-import de.marcschuler.onyxserver.data.Section;
-import de.marcschuler.onyxserver.data.Server;
-import de.marcschuler.onyxserver.data.User;
+import de.marcschuler.onyxserver.data.*;
 import de.marcschuler.onyxserver.data.permission.Permission;
 import de.marcschuler.onyxserver.error.webclient.PermissionDeniedException;
 import de.marcschuler.onyxserver.repository.InviteRepository;
@@ -105,6 +101,10 @@ class DefaultServerSeedTest {
 
         assertDenied(user, server, "Mods", Permission.CHANNEL_VIEW);
         assertDenied(user, server, "Admins", Permission.CHANNEL_CHAT_READ);
+
+        assertSectionAllowed(user, server, "General", Permission.SECTION_VIEW);
+        assertSectionAllowed(user, server, "Gaming", Permission.SECTION_VIEW);
+        assertSectionDenied(user, server, "Team", Permission.SECTION_VIEW);
     }
 
     @Test
@@ -119,6 +119,8 @@ class DefaultServerSeedTest {
         assertAllowed(mod, server, "Admins", Permission.CHANNEL_VIEW);
         assertDenied(mod, server, "Admins", Permission.CHANNEL_INTERACT_JOIN);
         assertDenied(mod, server, "Admins", Permission.CHANNEL_CHAT_READ);
+
+        assertSectionAllowed(mod, server, "Team", Permission.SECTION_VIEW);
     }
 
     @Test
@@ -155,6 +157,25 @@ class DefaultServerSeedTest {
         assertThrows(PermissionDeniedException.class,
                 () -> permissionService.verifyAccess(user, server, channel.getSection(), channel, permission),
                 permission + " in " + channelName);
+    }
+
+    private void assertSectionAllowed(User user, Server server, String sectionName, Permission permission) {
+        var section = section(server, sectionName);
+        assertDoesNotThrow(() -> permissionService.verifyAccess(user, server, section, null, permission),
+                permission + " in " + sectionName);
+    }
+
+    private void assertSectionDenied(User user, Server server, String sectionName, Permission permission) {
+        var section = section(server, sectionName);
+        assertThrows(PermissionDeniedException.class,
+                () -> permissionService.verifyAccess(user, server, section, null, permission),
+                permission + " in " + sectionName);
+    }
+
+    private static Section section(Server server, String name) {
+        return server.getSections().stream()
+                .filter(section -> section.getName().equals(name))
+                .findFirst().orElseThrow();
     }
 
     private static User user(Group... groups) {

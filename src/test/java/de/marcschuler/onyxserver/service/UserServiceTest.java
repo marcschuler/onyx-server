@@ -11,9 +11,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayInputStream;
+import java.time.Duration;
+import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 @OnyxTest
@@ -49,11 +52,49 @@ class UserServiceTest {
     void testBanOfflineUser() {
         var user = testService.userUser();
 
-        userService.ban(user, "Test ban", null);
+        userService.ban(user, "Test ban", null, null);
 
         assertTrue(user.isBanned());
         assertEquals("Test ban", user.getBan().getReason());
         verify(webSocketConnectionService).clientFromKeyId(user.getId());
+    }
+
+    @Test
+    void testAddAndRemoveGroupUpdatesTheClientsOfTheUser() {
+        var user = testService.userUser();
+        var group = testService.groupMod();
+
+        userService.addGroup(user, group);
+        assertTrue(user.getGroups().contains(group));
+
+        userService.removeGroup(user, group);
+        assertFalse(user.getGroups().contains(group));
+        assertThrows(IllegalStateException.class, () -> userService.removeGroup(user, group));
+
+        verify(webSocketConnectionService, times(2)).serverStateChanged(user.getId());
+    }
+
+    @Test
+    void testActivateUpdatesTheClientsOfTheUser() {
+        var user = testService.userUser();
+        user.setPendingAccess(true);
+
+        userService.activate(user);
+
+        assertFalse(user.isPendingAccess());
+        verify(webSocketConnectionService).serverStateChanged(user.getId());
+    }
+
+    @Test
+    void testTemporaryBanEnds() {
+        var user = testService.userUser();
+
+        userService.ban(user, null, Duration.ofHours(1), null);
+        assertTrue(user.isBanned(), "ban is running");
+        assertNotNull(user.getBan().getBannedUntil());
+
+        user.getBan().setBannedUntil(Instant.now().minusSeconds(1));
+        assertFalse(user.isBanned(), "ban has ended");
     }
 
     @Test

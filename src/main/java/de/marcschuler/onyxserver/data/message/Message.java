@@ -1,12 +1,12 @@
 package de.marcschuler.onyxserver.data.message;
 
-import de.marcschuler.onyxserver.data.id.UuidV7;
 import de.marcschuler.onyxserver.data.Chat;
 import de.marcschuler.onyxserver.data.User;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.ToString;
+import org.hibernate.annotations.UuidGenerator;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -18,10 +18,12 @@ import java.util.UUID;
 @Data
 public class Message {
     /**
-     * Version 7, sortable by creation time. Assigned in code with {@link UuidV7#generate()}, not by Hibernate:
-     * temporary messages are never saved but still need an id.
+     * Version 7, sortable by creation time. Assigned by Hibernate on insert.
+     * Temporary messages are never saved, so their id is assigned in code with
+     * {@link org.hibernate.id.uuid.UuidVersion7Strategy}.
      */
     @Id
+    @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
     private UUID id;
 
     @ManyToOne

@@ -7,9 +7,6 @@ import de.marcschuler.onyxserver.dto.data.ChannelDTO;
 import de.marcschuler.onyxserver.repository.ChannelRepository;
 import de.marcschuler.onyxserver.repository.PermissionOverwriteRepository;
 import de.marcschuler.onyxserver.service.websocket.WebSocketConnectionService;
-import de.marcschuler.onyxserver.webclient.messages.channel.ChannelCreateEvent;
-import de.marcschuler.onyxserver.webclient.messages.channel.ChannelDeleteEvent;
-import de.marcschuler.onyxserver.webclient.messages.channel.ChannelMoveEvent;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,10 +17,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.ObjectMapper;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.isA;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -75,7 +72,7 @@ class ChannelControllerTest {
         assertNotNull(channel.getId());
         assertEquals("New Channel Name", channel.getName());
 
-        verify(webSocketConnectionService).sendToAll(isA(ChannelCreateEvent.class));
+        verify(webSocketConnectionService).serverStateChanged(null);
     }
 
     @Test
@@ -100,7 +97,7 @@ class ChannelControllerTest {
                 .retrieve()
                 .toBodilessEntity();
 
-        verify(webSocketConnectionService).sendToAll(isA(ChannelDeleteEvent.class));
+        verify(webSocketConnectionService, atLeastOnce()).serverStateChanged(null);
     }
 
     @Test
@@ -114,7 +111,7 @@ class ChannelControllerTest {
                 .retrieve()
                 .toBodilessEntity();
 
-        verify(webSocketConnectionService).sendToAll(isA(ChannelMoveEvent.class));
+        verify(webSocketConnectionService).sendToClientsSeeingChannel(eq(channel.getId()), any());
     }
 
     @Test
@@ -130,7 +127,8 @@ class ChannelControllerTest {
                 .retrieve()
                 .toBodilessEntity();
 
-        verify(webSocketConnectionService).sendToAll(isA(ChannelMoveEvent.class));
+        // only the clients that saw the channel before (and still do) get the move
+        verify(webSocketConnectionService).clientsSeeingChannel(channel.getId());
     }
 
     @Test

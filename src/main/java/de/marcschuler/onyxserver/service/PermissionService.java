@@ -2,12 +2,11 @@ package de.marcschuler.onyxserver.service;
 
 import de.marcschuler.onyxserver.config.LimitConfig;
 import de.marcschuler.onyxserver.config.SecurityConfig;
-import de.marcschuler.onyxserver.data.*;
-import de.marcschuler.onyxserver.data.permission.ResourceLimit;
-import de.marcschuler.onyxserver.data.permission.PermissionOverwrite;
-import de.marcschuler.onyxserver.data.permission.Permission;
-import de.marcschuler.onyxserver.data.permission.PermissionScope;
-import de.marcschuler.onyxserver.data.permission.PermissionSubject;
+import de.marcschuler.onyxserver.data.Channel;
+import de.marcschuler.onyxserver.data.Section;
+import de.marcschuler.onyxserver.data.Server;
+import de.marcschuler.onyxserver.data.User;
+import de.marcschuler.onyxserver.data.permission.*;
 import de.marcschuler.onyxserver.error.webclient.PermissionDeniedException;
 import de.marcschuler.onyxserver.repository.PermissionOverwriteRepository;
 import de.marcschuler.onyxserver.repository.ServerRepository;
@@ -21,7 +20,9 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
-import java.util.*;
+import java.util.Collections;
+import java.util.List;
+import java.util.OptionalLong;
 import java.util.function.Predicate;
 
 @Service
@@ -65,6 +66,41 @@ public class PermissionService {
         }
 
         verifyAllowed(overwrites, user, section, channel, type);
+    }
+
+    /**
+     * All overwrites of a server, to load them once for many checks with {@link #hasAccess}
+     */
+    public List<PermissionOverwrite> overwritesOf(@NotNull Server server) {
+        return permissionOverwriteRepository.findByServerIs(server);
+    }
+
+    /**
+     * Like {@link #verifyAccess}, but returns the result instead of throwing, for checking many sections and
+     * channels at once (e.g. what a client can see). Banned users and users pending access are denied.
+     *
+     * @param serverOverwrites all overwrites of the server, see {@link #overwritesOf}
+     * @param type             the permission to check. Must be a leaf
+     * @throws IllegalArgumentException if {@code type} is not a leaf
+     */
+    public boolean hasAccess(@NotNull User user, List<PermissionOverwrite> serverOverwrites, @Nullable Section section, @Nullable Channel channel, Permission type) {
+        if (!type.isLeaf())
+            throw new IllegalArgumentException("Only the most specific permission can be checked, " + type + " has children");
+        if (channel != null && section == null)
+            throw new IllegalStateException("section cannot be null while channel is null");
+        if (user.isBanned() || user.isPendingAccess())
+            return false;
+
+        var overwrites = buildOverwriteList(user, serverOverwrites, section, channel);
+        return isAdministrator(overwrites) || isGranted(overwrites, channel, type);
+    }
+
+    /**
+     * The prechecks of the permission (recursively, see {@link Permission#getPrecheck()}) and the permission itself are allowed
+     */
+    private boolean isGranted(List<PermissionOverwrite> overwrites, @Nullable Channel channel, Permission type) {
+        var precheck = type.getPrecheck();
+        return (precheck == null || isGranted(overwrites, channel, precheck)) && isAllowed(overwrites, channel, type);
     }
 
     /**
@@ -180,14 +216,22 @@ public class PermissionService {
     /**
      * builds a list that is filtered by subject and scope, then sorted.
      * when evaluating one should evaluate the first entries first.
-     * @param user the user
-     * @param server the server the user is in
+     *
+     * @param user    the user
+     * @param server  the server the user is in
      * @param section a section, if in one
      * @param channel a channel, if in one
      * @return a list of overwrites
      */
     protected List<PermissionOverwrite> buildOverwriteList(User user, @NotNull Server server, @Nullable Section section, @Nullable Channel channel) {
-        return permissionOverwriteRepository.findByServerIs(server).stream()
+        return buildOverwriteList(user, overwritesOf(server), section, channel);
+    }
+
+    /**
+     * @param serverOverwrites all overwrites of the server, see {@link #overwritesOf}
+     */
+    protected List<PermissionOverwrite> buildOverwriteList(User user, List<PermissionOverwrite> serverOverwrites, @Nullable Section section, @Nullable Channel channel) {
+        return serverOverwrites.stream()
                 .filter(filterBySubject(user))
                 .filter(filterByScope(section, channel))
                 .sorted(PermissionOverwrite.evaluationOrder(channel).reversed())
@@ -196,6 +240,7 @@ public class PermissionService {
 
     /**
      * creates a filter by subject
+     *
      * @param user the user
      * @return
      */
@@ -210,6 +255,7 @@ public class PermissionService {
 
     /**
      * filter by scope
+     *
      * @param section a section if existing
      * @param channel a channel if existing
      * @return
@@ -249,11 +295,16 @@ public class PermissionService {
      *
      * @param channel the channel, loaded by the caller (a client only keeps ids, see {@link WebClient})
      */
-    public void checkClientAccess(@NonNull WebClient webClient, @Nullable Channel channel, @NonNull Permission type) {
+    public void checkClientAccess(@NonNull WebClient webClient, @Nullable Section section, @Nullable Channel channel, @NonNull Permission type) {
         var user = userRepository.findById(webClient.getUserId())
                 .orElseThrow(() -> new PermissionDeniedException("User does not exist", type));
-        var section = channel != null ? channel.getSection() : null;
+
         verifyAccess(user, serverOf(section), section, channel, type);
+    }
+
+    public void checkClientAccess(@NonNull WebClient webClient, @Nullable Channel channel, @NonNull Permission type) {
+        var section = channel != null ? channel.getSection() : null;
+        checkClientAccess(webClient, section, channel, type);
     }
 
     /**

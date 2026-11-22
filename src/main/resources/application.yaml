@@ -37,11 +37,11 @@ springdoc:
 
 onyx:
   auth:
-    # comma-separated list of hostnames clients may sign challenges for
     server: http://localhost:8080
     expire-login: 1m
     jwt:
       expiration: 5m
+      expiration-file: 24h
       refresh: 4m
   storage:
     path: /data
@@ -55,6 +55,23 @@ onyx:
   game-integration:
     steam:
       scheduler: 0 * * * * *
+  limits:
+    # used when no permission overwrite sets the limit
+    defaults:
+      upload-max-bytes: 10485760            # 10 MB
+      storage-quota-bytes: 104857600        # 100 MB
+      ban-temporary-max-seconds: 86400      # 1 day
+    # hard cap: no overwrite can go above it, administrators get this value.
+    # upload-max-bytes must not be larger than spring.servlet.multipart.max-file-size, raise both together
+    max:
+      upload-max-bytes: 10485760            # 10 MB
+      storage-quota-bytes: 10737418240      # 10 GB
+      ban-temporary-max-seconds: 31536000   # 365 days
+  housekeeping:
+    # how often the housekeeping runs
+    interval: 1h
+    # files that are not used anywhere are deleted once they are older than this (e.g. uploads that were never sent)
+    unused-files-after: 24h
 
 webrtc:
   config:

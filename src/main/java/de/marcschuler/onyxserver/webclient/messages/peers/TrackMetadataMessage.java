@@ -1,6 +1,7 @@
 package de.marcschuler.onyxserver.webclient.messages.peers;
 
 import de.marcschuler.onyxserver.webclient.messages.MessageBody;
+import de.marcschuler.onyxserver.webclient.messages.P2PMessage;
 import jakarta.validation.constraints.NotNull;
 
 /**
@@ -8,7 +9,7 @@ import jakarta.validation.constraints.NotNull;
  * @param mid the mid of the tracks sender (is defined as string but may be a number)
  * @param label the label. either cameramic or screen
  */
-public record TrackMetadataMessage(@NotNull String mid, @NotNull TrackMetaLabel label) implements MessageBody {
+public record TrackMetadataMessage(@NotNull String mid, @NotNull TrackMetaLabel label) implements P2PMessage {
 
     public enum TrackMetaLabel{
         CAMERAMIC,

@@ -7,8 +7,10 @@ import de.marcschuler.onyxserver.dto.data.GroupDTO;
 import de.marcschuler.onyxserver.mapper.GroupMapper;
 import de.marcschuler.onyxserver.repository.GroupRepository;
 import de.marcschuler.onyxserver.repository.ServerRepository;
+import de.marcschuler.onyxserver.service.websocket.ServerStateChangedEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -24,6 +26,8 @@ public class GroupService {
 
     private final GroupMapper groupMapper;
     private final ServerRepository serverRepository;
+    private final PermissionOverwriteService permissionOverwriteService;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     public Group create(GroupCreateDTO groupCreateDTO) {
         var group = groupMapper.mapFromDTO(groupCreateDTO);
@@ -41,16 +45,16 @@ public class GroupService {
     }
 
     public void delete(Server server,Group group) {
+        permissionOverwriteService.deleteAllOf(group);
         server.getGroups().remove(group);
         groupRepository.delete(group);
         serverRepository.save(server);
+        // the members lose the overwrites of the group
+        applicationEventPublisher.publishEvent(ServerStateChangedEvent.all());
     }
 
     public List<Group> all() {
         return groupRepository.findAll();
     }
 
-    public List<Group> getGroupsDefaultForNewUser() {
-        return groupRepository.findGroupByDefaultForNewUsersIsTrue();
-    }
 }

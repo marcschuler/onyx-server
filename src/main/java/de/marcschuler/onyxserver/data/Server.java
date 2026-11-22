@@ -32,7 +32,8 @@ public class Server {
             orphanRemoval = true,
             fetch = FetchType.EAGER
     )
-    @JoinColumn(name = "server_id")
+    // nullable = false: the column is NOT NULL, so Hibernate must write it with the insert, not set it afterwards
+    @JoinColumn(name = "server_id", nullable = false)
     @OrderColumn(name = "section_order")
     private List<Section> sections = new ArrayList<>();
 

@@ -1,6 +1,6 @@
 package de.marcschuler.onyxserver.controller.v0;
 
-import de.marcschuler.onyxserver.data.permission.PermissionType;
+import de.marcschuler.onyxserver.data.permission.Permission;
 import de.marcschuler.onyxserver.dto.GroupCreateDTO;
 import de.marcschuler.onyxserver.dto.data.GroupDTO;
 import de.marcschuler.onyxserver.mapper.GroupMapper;
@@ -35,7 +35,7 @@ public class GroupController {
 
     @PostMapping
     public GroupDTO create(@RequestBody GroupCreateDTO groupCreateDTO) {
-        permissionService.checkControllerAccess(null, PermissionType.SERVER_GROUP_CREATE);
+        permissionService.checkControllerAccess(null, Permission.SERVER_GROUP_CREATE);
 
         var group = groupService.create(groupCreateDTO);
         return groupMapper.mapToDTO(group);
@@ -43,7 +43,7 @@ public class GroupController {
 
     @PutMapping("{id}")
     public GroupDTO edit(@PathVariable UUID id, @RequestBody GroupDTO groupWriteDTO) {
-        permissionService.checkControllerAccess(null, PermissionType.SERVER_GROUP_EDIT);
+        permissionService.checkControllerAccess(null, Permission.SERVER_GROUP_EDIT);
 
         var group = groupService.get(id).orElseThrow();
         groupService.edit(group, groupWriteDTO);
@@ -52,7 +52,7 @@ public class GroupController {
 
     @DeleteMapping("{id}")
     public void delete(@PathVariable UUID id) {
-        permissionService.checkControllerAccess(null, PermissionType.SERVER_GROUP_DELETE);
+        permissionService.checkControllerAccess(null, Permission.SERVER_GROUP_DELETE);
 
         var group = groupService.get(id).orElseThrow();
         groupService.delete(serverService.defaultServer(), group);

@@ -1,5 +1,6 @@
-# Part 1: schema only. Generated from the Hibernate entities (liquibase generateChangelog) and then tidied.
-# Default data lives in 002_v0.1.0_default-data.yaml
+# v0.1.0 database schema. Generated from the Hibernate entities (schema export into H2, then liquibase generateChangelog)
+# and tidied: changeset ids renamed, permission overwrites are deleted together with their section, channel, group, user or tag
+# (ON DELETE CASCADE). Hibernate validates the entities against it on startup (spring.jpa.hibernate.ddl-auto: validate).
 databaseChangeLog:
 - changeSet:
     id: 001-schema-001
@@ -33,6 +34,8 @@ databaseChangeLog:
             name: ID
             type: UUID
         - column:
+            constraints:
+              nullable: false
             name: SECTION_ID
             type: UUID
         - column:
@@ -91,13 +94,30 @@ databaseChangeLog:
         - column:
             constraints:
               nullable: false
+            name: CHANNEL_ID
+            type: UUID
+        - column:
+            constraints:
+              nullable: false
+            name: TAGS_ID
+            type: UUID
+        tableName: CHANNEL_TAGS
+- changeSet:
+    id: 001-schema-005
+    author: marc
+    changes:
+    - createTable:
+        columns:
+        - column:
+            constraints:
+              nullable: false
               primaryKey: true
               primaryKeyName: CONSTRAINT_1
             name: ID
             type: UUID
         tableName: CHAT
 - changeSet:
-    id: 001-schema-005
+    id: 001-schema-006
     author: marc
     changes:
     - createTable:
@@ -111,12 +131,20 @@ databaseChangeLog:
             name: SIZE
             type: BIGINT
         - column:
+            name: CHAT_ID
+            type: UUID
+        - column:
             constraints:
               nullable: false
               primaryKey: true
-              primaryKeyName: CONSTRAINT_20
+              primaryKeyName: CONSTRAINT_20E
             name: ID
             type: UUID
+        - column:
+            constraints:
+              nullable: false
+            name: SCOPE
+            type: VARCHAR(16)
         - column:
             constraints:
               nullable: false
@@ -132,9 +160,12 @@ databaseChangeLog:
               nullable: false
             name: HASH
             type: VARCHAR(255)
+        - column:
+            name: OWNER_ID
+            type: VARCHAR(255)
         tableName: FILE
 - changeSet:
-    id: 001-schema-006
+    id: 001-schema-007
     author: marc
     changes:
     - createTable:
@@ -151,7 +182,7 @@ databaseChangeLog:
             type: UUID
         tableName: FILE_MESSAGE_CONTENT
 - changeSet:
-    id: 001-schema-007
+    id: 001-schema-008
     author: marc
     changes:
     - createTable:
@@ -190,7 +221,7 @@ databaseChangeLog:
             type: VARCHAR(255)
         tableName: INVITE
 - changeSet:
-    id: 001-schema-008
+    id: 001-schema-009
     author: marc
     changes:
     - createTable:
@@ -207,7 +238,7 @@ databaseChangeLog:
             type: VARCHAR(255)
         tableName: INVITE_GROUPS
 - changeSet:
-    id: 001-schema-009
+    id: 001-schema-010
     author: marc
     changes:
     - createTable:
@@ -224,7 +255,7 @@ databaseChangeLog:
             type: VARCHAR(65535)
         tableName: MARKDOWN_MESSAGE_CONTENT
 - changeSet:
-    id: 001-schema-010
+    id: 001-schema-011
     author: marc
     changes:
     - createTable:
@@ -254,7 +285,7 @@ databaseChangeLog:
             type: VARCHAR(255)
         tableName: MESSAGE
 - changeSet:
-    id: 001-schema-011
+    id: 001-schema-012
     author: marc
     changes:
     - createTable:
@@ -271,30 +302,6 @@ databaseChangeLog:
             type: UUID
         tableName: MESSAGE_CONTENT
 - changeSet:
-    id: 001-schema-012
-    author: marc
-    changes:
-    - createTable:
-        columns:
-        - column:
-            constraints:
-              nullable: false
-            name: INVERTED
-            type: BOOLEAN
-        - column:
-            constraints:
-              nullable: false
-            name: PRIORITY
-            type: INT
-        - column:
-            constraints:
-              nullable: false
-              primaryKey: true
-              primaryKeyName: CONSTRAINT_FE
-            name: ID
-            type: UUID
-        tableName: PERMISSION
-- changeSet:
     id: 001-schema-013
     author: marc
     changes:
@@ -303,18 +310,31 @@ databaseChangeLog:
         - column:
             constraints:
               nullable: false
-              primaryKey: true
-              primaryKeyName: CONSTRAINT_A7
-            name: LIMITED_TO_CHANNEL_ID
-            type: UUID
+            name: TIMESTAMP
+            type: TIMESTAMP WITH TIME ZONE
         - column:
             constraints:
               nullable: false
               primaryKey: true
-              primaryKeyName: CONSTRAINT_A7
-            name: PERMISSION_ID
+              primaryKeyName: CONSTRAINT_B
+            name: ID
             type: UUID
-        tableName: PERMISSION_LIMITED_TO_CHANNEL
+        - column:
+            constraints:
+              nullable: false
+            name: MESSAGE_ID
+            type: UUID
+        - column:
+            constraints:
+              nullable: false
+            name: EMOJI
+            type: VARCHAR(64)
+        - column:
+            constraints:
+              nullable: false
+            name: USER_ID
+            type: VARCHAR(255)
+        tableName: MESSAGE_REACTION
 - changeSet:
     id: 001-schema-014
     author: marc
@@ -322,20 +342,40 @@ databaseChangeLog:
     - createTable:
         columns:
         - column:
-            constraints:
-              nullable: false
-              primaryKey: true
-              primaryKeyName: CONSTRAINT_F1
-            name: LIMITED_TO_SECTION_ID
+            name: CHANNEL_ID
+            type: UUID
+        - column:
+            name: GROUP_ID
             type: UUID
         - column:
             constraints:
               nullable: false
               primaryKey: true
-              primaryKeyName: CONSTRAINT_F1
-            name: PERMISSION_ID
+              primaryKeyName: CONSTRAINT_9CC
+            name: ID
             type: UUID
-        tableName: PERMISSION_LIMITED_TO_SECTION
+        - column:
+            constraints:
+              nullable: false
+            name: SCOPE
+            type: VARCHAR(16)
+        - column:
+            name: SECTION_ID
+            type: UUID
+        - column:
+            constraints:
+              nullable: false
+            name: SERVER_ID
+            type: UUID
+        - column:
+            constraints:
+              nullable: false
+            name: SUBJECT
+            type: VARCHAR(16)
+        - column:
+            name: USER_ID
+            type: VARCHAR(255)
+        tableName: PERMISSION_OVERWRITE
 - changeSet:
     id: 001-schema-015
     author: marc
@@ -345,21 +385,84 @@ databaseChangeLog:
         - column:
             constraints:
               nullable: false
-            name: PERMISSION_ID
+              primaryKey: true
+              primaryKeyName: CONSTRAINT_DB
+            name: PERMISSION_OVERWRITE_ID
             type: UUID
         - column:
-            name: PERMISSIONS
-            type: ENUM('CHANNEL', 'CHANNEL_CHAT', 'CHANNEL_CHAT_CREATE', 'CHANNEL_CHAT_DELETE',
-              'CHANNEL_CHAT_READ', 'CHANNEL_DELETE', 'CHANNEL_EDIT', 'CHANNEL_JOIN',
-              'CHANNEL_USER_KICK', 'SECTION', 'SECTION_CHANNEL_CREATE', 'SECTION_CHANNEL_MOVE',
-              'SECTION_CHANNEL_ORDER', 'SECTION_DELETE', 'SECTION_EDIT', 'SELF', 'SELF_AVATAR',
-              'SERVER', 'SERVER_EDIT', 'SERVER_EDIT_DESCRIPTION', 'SERVER_GROUP_CREATE',
-              'SERVER_GROUP_DELETE', 'SERVER_GROUP_EDIT', 'SERVER_INVITE', 'SERVER_JOIN',
-              'SERVER_SECTION_CREATE', 'SERVER_SECTION_MOVE', 'USER', 'USER_ACTIVATE',
-              'USER_AVATAR', 'USER_BAN', 'USER_GROUP', 'USER_KICK', 'USER_UNBAN')
-        tableName: PERMISSION_PERMISSIONS
+            constraints:
+              nullable: false
+              primaryKey: true
+              primaryKeyName: CONSTRAINT_DB
+            name: PERMISSION
+            type: VARCHAR(64)
+        tableName: PERMISSION_OVERWRITE_ALLOW
 - changeSet:
     id: 001-schema-016
+    author: marc
+    changes:
+    - createTable:
+        columns:
+        - column:
+            constraints:
+              nullable: false
+              primaryKey: true
+              primaryKeyName: CONSTRAINT_6A2
+            name: PERMISSION_OVERWRITE_ID
+            type: UUID
+        - column:
+            constraints:
+              nullable: false
+              primaryKey: true
+              primaryKeyName: CONSTRAINT_6A2
+            name: PERMISSION
+            type: VARCHAR(64)
+        tableName: PERMISSION_OVERWRITE_DENY
+- changeSet:
+    id: 001-schema-017
+    author: marc
+    changes:
+    - createTable:
+        columns:
+        - column:
+            constraints:
+              nullable: false
+            name: LIMIT_VALUE
+            type: BIGINT
+        - column:
+            constraints:
+              nullable: false
+              primaryKey: true
+              primaryKeyName: CONSTRAINT_DB99
+            name: PERMISSION_OVERWRITE_ID
+            type: UUID
+        - column:
+            constraints:
+              nullable: false
+              primaryKey: true
+              primaryKeyName: CONSTRAINT_DB99
+            name: LIMIT_TYPE
+            type: VARCHAR(64)
+        tableName: PERMISSION_OVERWRITE_LIMIT
+- changeSet:
+    id: 001-schema-018
+    author: marc
+    changes:
+    - createTable:
+        columns:
+        - column:
+            constraints:
+              nullable: false
+            name: PERMISSION_OVERWRITE_ID
+            type: UUID
+        - column:
+            constraints:
+              nullable: false
+            name: TAGS_ID
+            type: UUID
+        tableName: PERMISSION_OVERWRITE_TAGS
+- changeSet:
+    id: 001-schema-019
     author: marc
     changes:
     - createTable:
@@ -375,6 +478,8 @@ databaseChangeLog:
             name: ID
             type: UUID
         - column:
+            constraints:
+              nullable: false
             name: SERVER_ID
             type: UUID
         - column:
@@ -385,7 +490,7 @@ databaseChangeLog:
             type: VARCHAR(32)
         tableName: SECTION
 - changeSet:
-    id: 001-schema-017
+    id: 001-schema-020
     author: marc
     changes:
     - createTable:
@@ -402,7 +507,7 @@ databaseChangeLog:
             type: UUID
         tableName: SECTION_GROUP
 - changeSet:
-    id: 001-schema-018
+    id: 001-schema-021
     author: marc
     changes:
     - createTable:
@@ -411,19 +516,36 @@ databaseChangeLog:
             constraints:
               nullable: false
               primaryKey: true
-              primaryKeyName: CONSTRAINT_D
+              primaryKeyName: CONSTRAINT_DA
             name: GROUPS_ID
             type: UUID
         - column:
             constraints:
               nullable: false
               primaryKey: true
-              primaryKeyName: CONSTRAINT_D
+              primaryKeyName: CONSTRAINT_DA
             name: SECTION_GROUP_ID
             type: UUID
         tableName: SECTION_GROUP_GROUPS
 - changeSet:
-    id: 001-schema-019
+    id: 001-schema-022
+    author: marc
+    changes:
+    - createTable:
+        columns:
+        - column:
+            constraints:
+              nullable: false
+            name: SECTION_ID
+            type: UUID
+        - column:
+            constraints:
+              nullable: false
+            name: TAGS_ID
+            type: UUID
+        tableName: SECTION_TAGS
+- changeSet:
+    id: 001-schema-023
     author: marc
     changes:
     - createTable:
@@ -435,7 +557,7 @@ databaseChangeLog:
             constraints:
               nullable: false
               primaryKey: true
-              primaryKeyName: CONSTRAINT_91
+              primaryKeyName: CONSTRAINT_919
             name: ID
             type: UUID
         - column:
@@ -446,7 +568,7 @@ databaseChangeLog:
             type: CHARACTER LARGE OBJECT
         tableName: SERVER
 - changeSet:
-    id: 001-schema-020
+    id: 001-schema-024
     author: marc
     changes:
     - createTable:
@@ -472,7 +594,7 @@ databaseChangeLog:
             type: UUID
         tableName: SERVER_DESCRIPTION
 - changeSet:
-    id: 001-schema-021
+    id: 001-schema-025
     author: marc
     changes:
     - createTable:
@@ -480,21 +602,13 @@ databaseChangeLog:
         - column:
             constraints:
               nullable: false
-            name: DEFAULT_FOR_NEW_USERS
-            type: BOOLEAN
-        - column:
-            constraints:
-              nullable: false
-            name: LABEL
+            name: LABELED
             type: BOOLEAN
         - column:
             constraints:
               nullable: false
             name: PRIORITY
             type: INT
-        - column:
-            name: ICON_ID
-            type: UUID
         - column:
             constraints:
               nullable: false
@@ -510,7 +624,7 @@ databaseChangeLog:
             type: VARCHAR(255)
         tableName: SERVER_GROUP
 - changeSet:
-    id: 001-schema-022
+    id: 001-schema-026
     author: marc
     changes:
     - createTable:
@@ -527,7 +641,7 @@ databaseChangeLog:
             type: UUID
         tableName: SERVER_GROUPS
 - changeSet:
-    id: 001-schema-023
+    id: 001-schema-027
     author: marc
     changes:
     - createTable:
@@ -544,24 +658,7 @@ databaseChangeLog:
             type: UUID
         tableName: SERVER_GROUP_INHERITS_FROM
 - changeSet:
-    id: 001-schema-024
-    author: marc
-    changes:
-    - createTable:
-        columns:
-        - column:
-            constraints:
-              nullable: false
-            name: PERMISSIONS_ID
-            type: UUID
-        - column:
-            constraints:
-              nullable: false
-            name: SERVER_GROUP_ID
-            type: UUID
-        tableName: SERVER_GROUP_PERMISSIONS
-- changeSet:
-    id: 001-schema-025
+    id: 001-schema-028
     author: marc
     changes:
     - createTable:
@@ -578,7 +675,7 @@ databaseChangeLog:
             type: VARCHAR(255)
         tableName: SERVER_INVITES
 - changeSet:
-    id: 001-schema-026
+    id: 001-schema-029
     author: marc
     changes:
     - createTable:
@@ -596,11 +693,16 @@ databaseChangeLog:
             name: SERVER_ID
             type: UUID
         - column:
+            constraints:
+              nullable: false
+            name: REACTION_EMOJIS
+            type: VARCHAR(8192)
+        - column:
             name: PASSWORD
             type: VARCHAR(255)
         tableName: SERVER_SETTINGS
 - changeSet:
-    id: 001-schema-027
+    id: 001-schema-030
     author: marc
     changes:
     - createTable:
@@ -613,6 +715,11 @@ databaseChangeLog:
         - column:
             constraints:
               nullable: false
+            name: PENDING_ACCESS
+            type: BOOLEAN
+        - column:
+            constraints:
+              nullable: false
             name: KNOWN_SINCE
             type: TIMESTAMP WITH TIME ZONE
         - column:
@@ -620,6 +727,9 @@ databaseChangeLog:
             type: TIMESTAMP WITH TIME ZONE
         - column:
             name: AVATAR_ID
+            type: UUID
+        - column:
+            name: BAN_ID
             type: UUID
         - column:
             constraints:
@@ -635,20 +745,12 @@ databaseChangeLog:
             constraints:
               nullable: false
               primaryKey: true
-              primaryKeyName: CONSTRAINT_4721
+              primaryKeyName: CONSTRAINT_47215
             name: ID
             type: VARCHAR(255)
-        - column:
-            constraints:
-              nullable: false
-            name: PENDING_ACCESS
-            type: BOOLEAN
-        - column:
-            name: BAN_ID
-            type: UUID
         tableName: SERVER_USERS
 - changeSet:
-    id: 001-schema-028
+    id: 001-schema-031
     author: marc
     changes:
     - createTable:
@@ -665,7 +767,7 @@ databaseChangeLog:
             type: VARCHAR(255)
         tableName: SERVER_USERS_CHANNEL_GROUPS
 - changeSet:
-    id: 001-schema-029
+    id: 001-schema-032
     author: marc
     changes:
     - createTable:
@@ -686,7 +788,7 @@ databaseChangeLog:
             type: VARCHAR(255)
         tableName: SERVER_USERS_GROUPS
 - changeSet:
-    id: 001-schema-030
+    id: 001-schema-033
     author: marc
     changes:
     - createTable:
@@ -703,7 +805,26 @@ databaseChangeLog:
             type: VARCHAR(255)
         tableName: SERVER_USERS_SECTION_GROUPS
 - changeSet:
-    id: 001-schema-031
+    id: 001-schema-034
+    author: marc
+    changes:
+    - createTable:
+        columns:
+        - column:
+            constraints:
+              nullable: false
+              primaryKey: true
+              primaryKeyName: CONSTRAINT_143
+            name: ID
+            type: UUID
+        - column:
+            constraints:
+              nullable: false
+            name: NAME
+            type: VARCHAR(16)
+        tableName: TAG
+- changeSet:
+    id: 001-schema-035
     author: marc
     changes:
     - createTable:
@@ -720,7 +841,43 @@ databaseChangeLog:
             type: VARCHAR(65535)
         tableName: TEXT_MESSAGE_CONTENT
 - changeSet:
-    id: 001-schema-032
+    id: 001-schema-036
+    author: marc
+    changes:
+    - createTable:
+        columns:
+        - column:
+            constraints:
+              nullable: false
+            name: BANNED_AT
+            type: TIMESTAMP WITH TIME ZONE
+        - column:
+            name: BANNED_UNTIL
+            type: TIMESTAMP WITH TIME ZONE
+        - column:
+            constraints:
+              nullable: false
+              primaryKey: true
+              primaryKeyName: CONSTRAINT_1E
+            name: ID
+            type: UUID
+        - column:
+            name: REASON
+            type: VARCHAR(1024)
+        - column:
+            name: BANNED_BY_ID
+            type: VARCHAR(255)
+        tableName: USER_BAN
+- changeSet:
+    id: 001-schema-037
+    author: marc
+    changes:
+    - addUniqueConstraint:
+        columnNames: NAME
+        constraintName: CONSTRAINT_14
+        tableName: TAG
+- changeSet:
+    id: 001-schema-038
     author: marc
     changes:
     - addUniqueConstraint:
@@ -728,7 +885,7 @@ databaseChangeLog:
         constraintName: CONSTRAINT_24B
         tableName: SERVER_DESCRIPTION
 - changeSet:
-    id: 001-schema-033
+    id: 001-schema-039
     author: marc
     changes:
     - addUniqueConstraint:
@@ -736,15 +893,7 @@ databaseChangeLog:
         constraintName: CONSTRAINT_2F
         tableName: MESSAGE_CONTENT
 - changeSet:
-    id: 001-schema-034
-    author: marc
-    changes:
-    - addUniqueConstraint:
-        columnNames: ICON_ID
-        constraintName: CONSTRAINT_4
-        tableName: SERVER_GROUP
-- changeSet:
-    id: 001-schema-035
+    id: 001-schema-041
     author: marc
     changes:
     - addUniqueConstraint:
@@ -752,15 +901,23 @@ databaseChangeLog:
         constraintName: CONSTRAINT_47
         tableName: SERVER_USERS
 - changeSet:
-    id: 001-schema-036
+    id: 001-schema-042
+    author: marc
+    changes:
+    - addUniqueConstraint:
+        columnNames: BAN_ID
+        constraintName: CONSTRAINT_472
+        tableName: SERVER_USERS
+- changeSet:
+    id: 001-schema-043
     author: marc
     changes:
     - addUniqueConstraint:
         columnNames: PUBLIC_KEY
-        constraintName: CONSTRAINT_472
+        constraintName: CONSTRAINT_4721
         tableName: SERVER_USERS
 - changeSet:
-    id: 001-schema-037
+    id: 001-schema-044
     author: marc
     changes:
     - addUniqueConstraint:
@@ -768,15 +925,7 @@ databaseChangeLog:
         constraintName: CONSTRAINT_4D
         tableName: SERVER_USERS_SECTION_GROUPS
 - changeSet:
-    id: 001-schema-038
-    author: marc
-    changes:
-    - addUniqueConstraint:
-        columnNames: PERMISSION_ID, PERMISSIONS
-        constraintName: CONSTRAINT_71
-        tableName: PERMISSION_PERMISSIONS
-- changeSet:
-    id: 001-schema-039
+    id: 001-schema-045
     author: marc
     changes:
     - addUniqueConstraint:
@@ -784,7 +933,7 @@ databaseChangeLog:
         constraintName: CONSTRAINT_81
         tableName: SERVER_INVITES
 - changeSet:
-    id: 001-schema-040
+    id: 001-schema-046
     author: marc
     changes:
     - addUniqueConstraint:
@@ -792,15 +941,15 @@ databaseChangeLog:
         constraintName: CONSTRAINT_85
         tableName: SERVER_GROUPS
 - changeSet:
-    id: 001-schema-041
+    id: 001-schema-047
     author: marc
     changes:
     - addUniqueConstraint:
         columnNames: ICON_ID
-        constraintName: CONSTRAINT_9
+        constraintName: CONSTRAINT_91
         tableName: SERVER
 - changeSet:
-    id: 001-schema-042
+    id: 001-schema-048
     author: marc
     changes:
     - addUniqueConstraint:
@@ -808,26 +957,15 @@ databaseChangeLog:
         constraintName: CONSTRAINT_99
         tableName: SERVER_USERS_CHANNEL_GROUPS
 - changeSet:
-    id: 001-schema-043
+    id: 001-schema-049
     author: marc
     changes:
     - addUniqueConstraint:
-        columnNames: PERMISSIONS_ID
-        constraintName: CONSTRAINT_C
-        tableName: SERVER_GROUP_PERMISSIONS
+        columnNames: MESSAGE_ID, USER_ID, EMOJI
+        constraintName: UK_MESSAGE_REACTION_MESSAGE_USER_EMOJI
+        tableName: MESSAGE_REACTION
 - changeSet:
-    id: 001-schema-044
-    author: marc
-    changes:
-    - createIndex:
-        associatedWith: ''
-        columns:
-        - column:
-            name: LIMITED_TO_SECTION_ID
-        indexName: FK14DWSR63BC2NLV88GM20QII8R_INDEX_F
-        tableName: PERMISSION_LIMITED_TO_SECTION
-- changeSet:
-    id: 001-schema-045
+    id: 001-schema-050
     author: marc
     changes:
     - createIndex:
@@ -838,7 +976,18 @@ databaseChangeLog:
         indexName: FK1MOXXJGSYNBI1K5FKQWQ5AOPO_INDEX_2
         tableName: MESSAGE_CONTENT
 - changeSet:
-    id: 001-schema-046
+    id: 001-schema-051
+    author: marc
+    changes:
+    - createIndex:
+        associatedWith: ''
+        columns:
+        - column:
+            name: SECTION_ID
+        indexName: FK2I7U2VDBAMS2VL00W270QHXUF_INDEX_B
+        tableName: SECTION_TAGS
+- changeSet:
+    id: 001-schema-052
     author: marc
     changes:
     - createIndex:
@@ -849,7 +998,7 @@ databaseChangeLog:
         indexName: FK37R22IRVC1XS6GT2OKHMXDG98_INDEX_5
         tableName: CHANNEL
 - changeSet:
-    id: 001-schema-047
+    id: 001-schema-053
     author: marc
     changes:
     - createIndex:
@@ -860,18 +1009,40 @@ databaseChangeLog:
         indexName: FK3BTCC9LWWAU5YSLFF9CBIG3AN_INDEX_C
         tableName: INVITE_GROUPS
 - changeSet:
-    id: 001-schema-048
+    id: 001-schema-054
     author: marc
     changes:
     - createIndex:
         associatedWith: ''
         columns:
         - column:
-            name: SERVER_GROUP_ID
-        indexName: FK48O0PVTEW6H393EN4C372TXW7_INDEX_C
-        tableName: SERVER_GROUP_PERMISSIONS
+            name: TAGS_ID
+        indexName: FK3CYBSCLNU826VVVH3ES0DULGW_INDEX_B
+        tableName: SECTION_TAGS
 - changeSet:
-    id: 001-schema-049
+    id: 001-schema-055
+    author: marc
+    changes:
+    - createIndex:
+        associatedWith: ''
+        columns:
+        - column:
+            name: GROUP_ID
+        indexName: FK4B1MIOL6R8E3L6WJLM5QD18MM_INDEX_9
+        tableName: PERMISSION_OVERWRITE
+- changeSet:
+    id: 001-schema-056
+    author: marc
+    changes:
+    - createIndex:
+        associatedWith: ''
+        columns:
+        - column:
+            name: PERMISSION_OVERWRITE_ID
+        indexName: FK5F2EF4FKMBEVTDW9RO14NJW8H_INDEX_6
+        tableName: PERMISSION_OVERWRITE_DENY
+- changeSet:
+    id: 001-schema-057
     author: marc
     changes:
     - createIndex:
@@ -882,7 +1053,7 @@ databaseChangeLog:
         indexName: FK6FJ39VK6459JWQL7NXTGH45CF_INDEX_A
         tableName: SECTION_GROUP
 - changeSet:
-    id: 001-schema-050
+    id: 001-schema-058
     author: marc
     changes:
     - createIndex:
@@ -893,7 +1064,18 @@ databaseChangeLog:
         indexName: FK717CP7JCVN90L0SC2FJ6MN84P_INDEX_2
         tableName: SERVER_DESCRIPTION
 - changeSet:
-    id: 001-schema-051
+    id: 001-schema-059
+    author: marc
+    changes:
+    - createIndex:
+        associatedWith: ''
+        columns:
+        - column:
+            name: CHAT_ID
+        indexName: FK8C4C0PSNYREKJD6VPNW1HHCJW_INDEX_2
+        tableName: FILE
+- changeSet:
+    id: 001-schema-060
     author: marc
     changes:
     - createIndex:
@@ -904,7 +1086,7 @@ databaseChangeLog:
         indexName: FK8RUL1G6X7PLT5S5SJ8WAA22UO_INDEX_E
         tableName: SERVER_GROUP_INHERITS_FROM
 - changeSet:
-    id: 001-schema-052
+    id: 001-schema-061
     author: marc
     changes:
     - createIndex:
@@ -915,7 +1097,7 @@ databaseChangeLog:
         indexName: FKAU04U3D9J1Y9B5H1SA10DN800_INDEX_E
         tableName: SERVER_GROUP_INHERITS_FROM
 - changeSet:
-    id: 001-schema-053
+    id: 001-schema-062
     author: marc
     changes:
     - createIndex:
@@ -926,7 +1108,18 @@ databaseChangeLog:
         indexName: FKB9NTBBEFCYQ9UB9LRD9ECQPOP_INDEX_8
         tableName: SERVER_GROUPS
 - changeSet:
-    id: 001-schema-054
+    id: 001-schema-063
+    author: marc
+    changes:
+    - createIndex:
+        associatedWith: ''
+        columns:
+        - column:
+            name: CHANNEL_ID
+        indexName: FKBCBCXHKOUVO3C3SRHHE4E3PLQ_INDEX_9
+        tableName: PERMISSION_OVERWRITE
+- changeSet:
+    id: 001-schema-064
     author: marc
     changes:
     - createIndex:
@@ -937,18 +1130,18 @@ databaseChangeLog:
         indexName: FKC799520H5IC8KX6IS7NR6UTT5_INDEX_4
         tableName: SERVER_USERS_SECTION_GROUPS
 - changeSet:
-    id: 001-schema-055
+    id: 001-schema-065
     author: marc
     changes:
     - createIndex:
         associatedWith: ''
         columns:
         - column:
-            name: PERMISSION_ID
-        indexName: FKDJPA1CIT6N8A6YUMTAU0BD2EF_INDEX_F
-        tableName: PERMISSION_LIMITED_TO_SECTION
+            name: MESSAGE_ID
+        indexName: FKDF4MGT18IWQTYBF55A7S0MD75_INDEX_B
+        tableName: MESSAGE_REACTION
 - changeSet:
-    id: 001-schema-056
+    id: 001-schema-066
     author: marc
     changes:
     - createIndex:
@@ -959,18 +1152,7 @@ databaseChangeLog:
         indexName: FKDM93XTAXT87BQLUAIVS5BG7SM_INDEX_5
         tableName: CHANNEL
 - changeSet:
-    id: 001-schema-057
-    author: marc
-    changes:
-    - createIndex:
-        associatedWith: ''
-        columns:
-        - column:
-            name: LIMITED_TO_CHANNEL_ID
-        indexName: FKDMM5WEQE92M5QM7XGUG9SSUTO_INDEX_A
-        tableName: PERMISSION_LIMITED_TO_CHANNEL
-- changeSet:
-    id: 001-schema-058
+    id: 001-schema-067
     author: marc
     changes:
     - createIndex:
@@ -981,7 +1163,18 @@ databaseChangeLog:
         indexName: FKDNL8F6SSQ4II9G4TII9CIOGE1_INDEX_D
         tableName: SECTION_GROUP_GROUPS
 - changeSet:
-    id: 001-schema-059
+    id: 001-schema-068
+    author: marc
+    changes:
+    - createIndex:
+        associatedWith: ''
+        columns:
+        - column:
+            name: SECTION_ID
+        indexName: FKDNXYICJ20JEING2I3F3TLN5H9_INDEX_9
+        tableName: PERMISSION_OVERWRITE
+- changeSet:
+    id: 001-schema-069
     author: marc
     changes:
     - createIndex:
@@ -992,7 +1185,7 @@ databaseChangeLog:
         indexName: FKDQU3KAISHRUYA0HABNP5JDPLO_INDEX_5
         tableName: SERVER_USERS_GROUPS
 - changeSet:
-    id: 001-schema-060
+    id: 001-schema-070
     author: marc
     changes:
     - createIndex:
@@ -1003,7 +1196,7 @@ databaseChangeLog:
         indexName: FKEQROACD8SVQHLN8HO259OWYSC_INDEX_8
         tableName: INVITE
 - changeSet:
-    id: 001-schema-061
+    id: 001-schema-071
     author: marc
     changes:
     - createIndex:
@@ -1014,7 +1207,18 @@ databaseChangeLog:
         indexName: FKFFNKVVWU5Y5W7APQUA69IM4CF_INDEX_F
         tableName: FILE_MESSAGE_CONTENT
 - changeSet:
-    id: 001-schema-062
+    id: 001-schema-072
+    author: marc
+    changes:
+    - createIndex:
+        associatedWith: ''
+        columns:
+        - column:
+            name: PERMISSION_OVERWRITE_ID
+        indexName: FKFV2UEEQ1L5C76HT15P3EJELSH_INDEX_D
+        tableName: PERMISSION_OVERWRITE_ALLOW
+- changeSet:
+    id: 001-schema-073
     author: marc
     changes:
     - createIndex:
@@ -1025,7 +1229,18 @@ databaseChangeLog:
         indexName: FKGJG6YLXYKHI0I77B6RLF0B24D_INDEX_5
         tableName: SERVER_USERS_GROUPS
 - changeSet:
-    id: 001-schema-063
+    id: 001-schema-074
+    author: marc
+    changes:
+    - createIndex:
+        associatedWith: ''
+        columns:
+        - column:
+            name: USER_ID
+        indexName: FKH9A7BGEQR2L9AOS5VJQERUYR6_INDEX_9
+        tableName: PERMISSION_OVERWRITE
+- changeSet:
+    id: 001-schema-075
     author: marc
     changes:
     - createIndex:
@@ -1036,18 +1251,7 @@ databaseChangeLog:
         indexName: FKHRNESTJLPQOIH0Y1JMIM06RPV_INDEX_7
         tableName: CHANNEL_GROUP_GROUPS
 - changeSet:
-    id: 001-schema-064
-    author: marc
-    changes:
-    - createIndex:
-        associatedWith: ''
-        columns:
-        - column:
-            name: PERMISSION_ID
-        indexName: FKIF7MXPE50VKP2E7XTS6CY7DQ6_INDEX_7
-        tableName: PERMISSION_PERMISSIONS
-- changeSet:
-    id: 001-schema-065
+    id: 001-schema-076
     author: marc
     changes:
     - createIndex:
@@ -1058,7 +1262,7 @@ databaseChangeLog:
         indexName: FKK1UE24KRO9K40TROFI4NT6OC8_INDEX_D
         tableName: SECTION_GROUP_GROUPS
 - changeSet:
-    id: 001-schema-066
+    id: 001-schema-077
     author: marc
     changes:
     - createIndex:
@@ -1069,7 +1273,29 @@ databaseChangeLog:
         indexName: FKK7CGG0VNRAR1K25X8DI3Q5AY2_INDEX_A
         tableName: SECTION
 - changeSet:
-    id: 001-schema-067
+    id: 001-schema-078
+    author: marc
+    changes:
+    - createIndex:
+        associatedWith: ''
+        columns:
+        - column:
+            name: PERMISSION_OVERWRITE_ID
+        indexName: FKMCXF5M1D6LXEWW3VDEDF1X866_INDEX_D
+        tableName: PERMISSION_OVERWRITE_LIMIT
+- changeSet:
+    id: 001-schema-079
+    author: marc
+    changes:
+    - createIndex:
+        associatedWith: ''
+        columns:
+        - column:
+            name: TAGS_ID
+        indexName: FKMDOXM260WK5V5PWP02VMY8882_INDEX_8
+        tableName: CHANNEL_TAGS
+- changeSet:
+    id: 001-schema-080
     author: marc
     changes:
     - createIndex:
@@ -1080,7 +1306,7 @@ databaseChangeLog:
         indexName: FKMEJD0YKOKRBUEKWWGD5A5XT8A_INDEX_6
         tableName: MESSAGE
 - changeSet:
-    id: 001-schema-068
+    id: 001-schema-081
     author: marc
     changes:
     - createIndex:
@@ -1091,18 +1317,18 @@ databaseChangeLog:
         indexName: FKMHTDP17PBT5MI3C6TXYOOINL2_INDEX_6
         tableName: MESSAGE
 - changeSet:
-    id: 001-schema-069
+    id: 001-schema-082
     author: marc
     changes:
     - createIndex:
         associatedWith: ''
         columns:
         - column:
-            name: PERMISSION_ID
-        indexName: FKMSTRLXKXF9FO9Y0AN6TLL555Q_INDEX_A
-        tableName: PERMISSION_LIMITED_TO_CHANNEL
+            name: TAGS_ID
+        indexName: FKNHEP85PUTF4K1DGJKBG8O9KWK_INDEX_6
+        tableName: PERMISSION_OVERWRITE_TAGS
 - changeSet:
-    id: 001-schema-070
+    id: 001-schema-083
     author: marc
     changes:
     - createIndex:
@@ -1113,7 +1339,29 @@ databaseChangeLog:
         indexName: FKNI0FSU455I9STDT2K9NKSXPRU_INDEX_8
         tableName: SERVER_INVITES
 - changeSet:
-    id: 001-schema-071
+    id: 001-schema-084
+    author: marc
+    changes:
+    - createIndex:
+        associatedWith: ''
+        columns:
+        - column:
+            name: SERVER_ID
+        indexName: FKNSG2XA6SPT4DK8L38Y1VM8E7_INDEX_9
+        tableName: PERMISSION_OVERWRITE
+- changeSet:
+    id: 001-schema-085
+    author: marc
+    changes:
+    - createIndex:
+        associatedWith: ''
+        columns:
+        - column:
+            name: OWNER_ID
+        indexName: FKOBDWVR0X2KU7KN5AFIV9A5A2O_INDEX_2
+        tableName: FILE
+- changeSet:
+    id: 001-schema-086
     author: marc
     changes:
     - createIndex:
@@ -1124,7 +1372,7 @@ databaseChangeLog:
         indexName: FKOBYHH7OPW0V3XM0496XYCAVUP_INDEX_7
         tableName: CHANNEL_GROUP_GROUPS
 - changeSet:
-    id: 001-schema-072
+    id: 001-schema-087
     author: marc
     changes:
     - createIndex:
@@ -1135,7 +1383,7 @@ databaseChangeLog:
         indexName: FKPPOPMUXBFC70MU7IYJ68THI9I_INDEX_9
         tableName: SERVER_USERS_CHANNEL_GROUPS
 - changeSet:
-    id: 001-schema-073
+    id: 001-schema-088
     author: marc
     changes:
     - createIndex:
@@ -1146,7 +1394,18 @@ databaseChangeLog:
         indexName: FKQ213CEVA6FHW5DNF2K3PQGU14_INDEX_5
         tableName: CHANNEL_GROUP
 - changeSet:
-    id: 001-schema-074
+    id: 001-schema-089
+    author: marc
+    changes:
+    - createIndex:
+        associatedWith: ''
+        columns:
+        - column:
+            name: BANNED_BY_ID
+        indexName: FKQY8KV6MSO5XU8EQA05OF6SH4T_INDEX_1
+        tableName: USER_BAN
+- changeSet:
+    id: 001-schema-090
     author: marc
     changes:
     - createIndex:
@@ -1157,7 +1416,40 @@ databaseChangeLog:
         indexName: FKR2QH2DD3EVTLNHO744US37NAV_INDEX_C
         tableName: INVITE_GROUPS
 - changeSet:
-    id: 001-schema-075
+    id: 001-schema-091
+    author: marc
+    changes:
+    - createIndex:
+        associatedWith: ''
+        columns:
+        - column:
+            name: CHANNEL_ID
+        indexName: FKRPINYRJV64ARRALAN9KBN6GPB_INDEX_8
+        tableName: CHANNEL_TAGS
+- changeSet:
+    id: 001-schema-092
+    author: marc
+    changes:
+    - createIndex:
+        associatedWith: ''
+        columns:
+        - column:
+            name: PERMISSION_OVERWRITE_ID
+        indexName: FKRW11FIGU38EVEL1G1S72HWR9Y_INDEX_6
+        tableName: PERMISSION_OVERWRITE_TAGS
+- changeSet:
+    id: 001-schema-093
+    author: marc
+    changes:
+    - createIndex:
+        associatedWith: ''
+        columns:
+        - column:
+            name: USER_ID
+        indexName: FKS59QU60QK8WUA4BRC3GCIWNPN_INDEX_B
+        tableName: MESSAGE_REACTION
+- changeSet:
+    id: 001-schema-094
     author: marc
     changes:
     - createIndex:
@@ -1168,22 +1460,7 @@ databaseChangeLog:
         indexName: FKT0GWWRVU6L3F0G08KITOHOTF4_INDEX_6
         tableName: MESSAGE
 - changeSet:
-    id: 001-schema-076
-    author: marc
-    changes:
-    - addForeignKeyConstraint:
-        baseColumnNames: LIMITED_TO_SECTION_ID
-        baseTableName: PERMISSION_LIMITED_TO_SECTION
-        constraintName: FK14DWSR63BC2NLV88GM20QII8R
-        deferrable: false
-        initiallyDeferred: false
-        onDelete: NO ACTION
-        onUpdate: NO ACTION
-        referencedColumnNames: ID
-        referencedTableName: SECTION
-        validate: true
-- changeSet:
-    id: 001-schema-077
+    id: 001-schema-095
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1198,7 +1475,22 @@ databaseChangeLog:
         referencedTableName: MESSAGE
         validate: true
 - changeSet:
-    id: 001-schema-078
+    id: 001-schema-096
+    author: marc
+    changes:
+    - addForeignKeyConstraint:
+        baseColumnNames: SECTION_ID
+        baseTableName: SECTION_TAGS
+        constraintName: FK2I7U2VDBAMS2VL00W270QHXUF
+        deferrable: false
+        initiallyDeferred: false
+        onDelete: NO ACTION
+        onUpdate: NO ACTION
+        referencedColumnNames: ID
+        referencedTableName: SECTION
+        validate: true
+- changeSet:
+    id: 001-schema-097
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1213,7 +1505,7 @@ databaseChangeLog:
         referencedTableName: SECTION
         validate: true
 - changeSet:
-    id: 001-schema-079
+    id: 001-schema-098
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1228,7 +1520,22 @@ databaseChangeLog:
         referencedTableName: SERVER_GROUP
         validate: true
 - changeSet:
-    id: 001-schema-080
+    id: 001-schema-099
+    author: marc
+    changes:
+    - addForeignKeyConstraint:
+        baseColumnNames: TAGS_ID
+        baseTableName: SECTION_TAGS
+        constraintName: FK3CYBSCLNU826VVVH3ES0DULGW
+        deferrable: false
+        initiallyDeferred: false
+        onDelete: NO ACTION
+        onUpdate: NO ACTION
+        referencedColumnNames: ID
+        referencedTableName: TAG
+        validate: true
+- changeSet:
+    id: 001-schema-100
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1243,22 +1550,37 @@ databaseChangeLog:
         referencedTableName: FILE
         validate: true
 - changeSet:
-    id: 001-schema-081
+    id: 001-schema-101
     author: marc
     changes:
     - addForeignKeyConstraint:
-        baseColumnNames: SERVER_GROUP_ID
-        baseTableName: SERVER_GROUP_PERMISSIONS
-        constraintName: FK48O0PVTEW6H393EN4C372TXW7
+        baseColumnNames: GROUP_ID
+        baseTableName: PERMISSION_OVERWRITE
+        constraintName: FK4B1MIOL6R8E3L6WJLM5QD18MM
         deferrable: false
         initiallyDeferred: false
-        onDelete: NO ACTION
+        onDelete: CASCADE
         onUpdate: NO ACTION
         referencedColumnNames: ID
         referencedTableName: SERVER_GROUP
         validate: true
 - changeSet:
-    id: 001-schema-082
+    id: 001-schema-102
+    author: marc
+    changes:
+    - addForeignKeyConstraint:
+        baseColumnNames: PERMISSION_OVERWRITE_ID
+        baseTableName: PERMISSION_OVERWRITE_DENY
+        constraintName: FK5F2EF4FKMBEVTDW9RO14NJW8H
+        deferrable: false
+        initiallyDeferred: false
+        onDelete: CASCADE
+        onUpdate: NO ACTION
+        referencedColumnNames: ID
+        referencedTableName: PERMISSION_OVERWRITE
+        validate: true
+- changeSet:
+    id: 001-schema-103
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1273,7 +1595,7 @@ databaseChangeLog:
         referencedTableName: SERVER_GROUP
         validate: true
 - changeSet:
-    id: 001-schema-083
+    id: 001-schema-104
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1288,7 +1610,7 @@ databaseChangeLog:
         referencedTableName: SECTION
         validate: true
 - changeSet:
-    id: 001-schema-084
+    id: 001-schema-105
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1303,7 +1625,22 @@ databaseChangeLog:
         referencedTableName: SERVER
         validate: true
 - changeSet:
-    id: 001-schema-085
+    id: 001-schema-106
+    author: marc
+    changes:
+    - addForeignKeyConstraint:
+        baseColumnNames: CHAT_ID
+        baseTableName: FILE
+        constraintName: FK8C4C0PSNYREKJD6VPNW1HHCJW
+        deferrable: false
+        initiallyDeferred: false
+        onDelete: NO ACTION
+        onUpdate: NO ACTION
+        referencedColumnNames: ID
+        referencedTableName: CHAT
+        validate: true
+- changeSet:
+    id: 001-schema-107
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1318,7 +1655,7 @@ databaseChangeLog:
         referencedTableName: SERVER_GROUP
         validate: true
 - changeSet:
-    id: 001-schema-086
+    id: 001-schema-108
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1333,7 +1670,7 @@ databaseChangeLog:
         referencedTableName: SERVER_GROUP
         validate: true
 - changeSet:
-    id: 001-schema-087
+    id: 001-schema-109
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1348,7 +1685,37 @@ databaseChangeLog:
         referencedTableName: SERVER
         validate: true
 - changeSet:
-    id: 001-schema-088
+    id: 001-schema-110
+    author: marc
+    changes:
+    - addForeignKeyConstraint:
+        baseColumnNames: CHANNEL_ID
+        baseTableName: PERMISSION_OVERWRITE
+        constraintName: FKBCBCXHKOUVO3C3SRHHE4E3PLQ
+        deferrable: false
+        initiallyDeferred: false
+        onDelete: CASCADE
+        onUpdate: NO ACTION
+        referencedColumnNames: ID
+        referencedTableName: CHANNEL
+        validate: true
+- changeSet:
+    id: 001-schema-111
+    author: marc
+    changes:
+    - addForeignKeyConstraint:
+        baseColumnNames: BAN_ID
+        baseTableName: SERVER_USERS
+        constraintName: FKBOGG5JKTAG2CWFIKFN76PEROA
+        deferrable: false
+        initiallyDeferred: false
+        onDelete: NO ACTION
+        onUpdate: NO ACTION
+        referencedColumnNames: ID
+        referencedTableName: USER_BAN
+        validate: true
+- changeSet:
+    id: 001-schema-112
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1363,22 +1730,22 @@ databaseChangeLog:
         referencedTableName: SERVER_USERS
         validate: true
 - changeSet:
-    id: 001-schema-089
+    id: 001-schema-113
     author: marc
     changes:
     - addForeignKeyConstraint:
-        baseColumnNames: PERMISSION_ID
-        baseTableName: PERMISSION_LIMITED_TO_SECTION
-        constraintName: FKDJPA1CIT6N8A6YUMTAU0BD2EF
+        baseColumnNames: MESSAGE_ID
+        baseTableName: MESSAGE_REACTION
+        constraintName: FKDF4MGT18IWQTYBF55A7S0MD75
         deferrable: false
         initiallyDeferred: false
         onDelete: NO ACTION
         onUpdate: NO ACTION
         referencedColumnNames: ID
-        referencedTableName: PERMISSION
+        referencedTableName: MESSAGE
         validate: true
 - changeSet:
-    id: 001-schema-090
+    id: 001-schema-114
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1393,22 +1760,7 @@ databaseChangeLog:
         referencedTableName: CHAT
         validate: true
 - changeSet:
-    id: 001-schema-091
-    author: marc
-    changes:
-    - addForeignKeyConstraint:
-        baseColumnNames: LIMITED_TO_CHANNEL_ID
-        baseTableName: PERMISSION_LIMITED_TO_CHANNEL
-        constraintName: FKDMM5WEQE92M5QM7XGUG9SSUTO
-        deferrable: false
-        initiallyDeferred: false
-        onDelete: NO ACTION
-        onUpdate: NO ACTION
-        referencedColumnNames: ID
-        referencedTableName: CHANNEL
-        validate: true
-- changeSet:
-    id: 001-schema-092
+    id: 001-schema-115
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1423,7 +1775,22 @@ databaseChangeLog:
         referencedTableName: SECTION_GROUP
         validate: true
 - changeSet:
-    id: 001-schema-093
+    id: 001-schema-116
+    author: marc
+    changes:
+    - addForeignKeyConstraint:
+        baseColumnNames: SECTION_ID
+        baseTableName: PERMISSION_OVERWRITE
+        constraintName: FKDNXYICJ20JEING2I3F3TLN5H9
+        deferrable: false
+        initiallyDeferred: false
+        onDelete: CASCADE
+        onUpdate: NO ACTION
+        referencedColumnNames: ID
+        referencedTableName: SECTION
+        validate: true
+- changeSet:
+    id: 001-schema-117
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1438,7 +1805,7 @@ databaseChangeLog:
         referencedTableName: SERVER_USERS
         validate: true
 - changeSet:
-    id: 001-schema-094
+    id: 001-schema-118
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1453,7 +1820,7 @@ databaseChangeLog:
         referencedTableName: SERVER
         validate: true
 - changeSet:
-    id: 001-schema-095
+    id: 001-schema-119
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1468,7 +1835,22 @@ databaseChangeLog:
         referencedTableName: FILE
         validate: true
 - changeSet:
-    id: 001-schema-096
+    id: 001-schema-120
+    author: marc
+    changes:
+    - addForeignKeyConstraint:
+        baseColumnNames: PERMISSION_OVERWRITE_ID
+        baseTableName: PERMISSION_OVERWRITE_ALLOW
+        constraintName: FKFV2UEEQ1L5C76HT15P3EJELSH
+        deferrable: false
+        initiallyDeferred: false
+        onDelete: CASCADE
+        onUpdate: NO ACTION
+        referencedColumnNames: ID
+        referencedTableName: PERMISSION_OVERWRITE
+        validate: true
+- changeSet:
+    id: 001-schema-121
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1483,7 +1865,7 @@ databaseChangeLog:
         referencedTableName: FILE
         validate: true
 - changeSet:
-    id: 001-schema-097
+    id: 001-schema-122
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1498,7 +1880,22 @@ databaseChangeLog:
         referencedTableName: SERVER_GROUP
         validate: true
 - changeSet:
-    id: 001-schema-098
+    id: 001-schema-123
+    author: marc
+    changes:
+    - addForeignKeyConstraint:
+        baseColumnNames: USER_ID
+        baseTableName: PERMISSION_OVERWRITE
+        constraintName: FKH9A7BGEQR2L9AOS5VJQERUYR6
+        deferrable: false
+        initiallyDeferred: false
+        onDelete: CASCADE
+        onUpdate: NO ACTION
+        referencedColumnNames: ID
+        referencedTableName: SERVER_USERS
+        validate: true
+- changeSet:
+    id: 001-schema-124
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1513,7 +1910,7 @@ databaseChangeLog:
         referencedTableName: CHANNEL_GROUP
         validate: true
 - changeSet:
-    id: 001-schema-099
+    id: 001-schema-125
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1528,22 +1925,7 @@ databaseChangeLog:
         referencedTableName: SERVER
         validate: true
 - changeSet:
-    id: 001-schema-100
-    author: marc
-    changes:
-    - addForeignKeyConstraint:
-        baseColumnNames: PERMISSION_ID
-        baseTableName: PERMISSION_PERMISSIONS
-        constraintName: FKIF7MXPE50VKP2E7XTS6CY7DQ6
-        deferrable: false
-        initiallyDeferred: false
-        onDelete: NO ACTION
-        onUpdate: NO ACTION
-        referencedColumnNames: ID
-        referencedTableName: PERMISSION
-        validate: true
-- changeSet:
-    id: 001-schema-101
+    id: 001-schema-126
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1558,7 +1940,7 @@ databaseChangeLog:
         referencedTableName: SERVER_GROUP
         validate: true
 - changeSet:
-    id: 001-schema-102
+    id: 001-schema-127
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1573,7 +1955,7 @@ databaseChangeLog:
         referencedTableName: SERVER
         validate: true
 - changeSet:
-    id: 001-schema-103
+    id: 001-schema-128
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1588,22 +1970,7 @@ databaseChangeLog:
         referencedTableName: CHANNEL_GROUP
         validate: true
 - changeSet:
-    id: 001-schema-104
-    author: marc
-    changes:
-    - addForeignKeyConstraint:
-        baseColumnNames: ICON_ID
-        baseTableName: SERVER_GROUP
-        constraintName: FKL0E6KT8NT473M15W44BM499J3
-        deferrable: false
-        initiallyDeferred: false
-        onDelete: NO ACTION
-        onUpdate: NO ACTION
-        referencedColumnNames: ID
-        referencedTableName: FILE
-        validate: true
-- changeSet:
-    id: 001-schema-105
+    id: 001-schema-130
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1618,7 +1985,37 @@ databaseChangeLog:
         referencedTableName: SECTION_GROUP
         validate: true
 - changeSet:
-    id: 001-schema-106
+    id: 001-schema-131
+    author: marc
+    changes:
+    - addForeignKeyConstraint:
+        baseColumnNames: PERMISSION_OVERWRITE_ID
+        baseTableName: PERMISSION_OVERWRITE_LIMIT
+        constraintName: FKMCXF5M1D6LXEWW3VDEDF1X866
+        deferrable: false
+        initiallyDeferred: false
+        onDelete: CASCADE
+        onUpdate: NO ACTION
+        referencedColumnNames: ID
+        referencedTableName: PERMISSION_OVERWRITE
+        validate: true
+- changeSet:
+    id: 001-schema-132
+    author: marc
+    changes:
+    - addForeignKeyConstraint:
+        baseColumnNames: TAGS_ID
+        baseTableName: CHANNEL_TAGS
+        constraintName: FKMDOXM260WK5V5PWP02VMY8882
+        deferrable: false
+        initiallyDeferred: false
+        onDelete: NO ACTION
+        onUpdate: NO ACTION
+        referencedColumnNames: ID
+        referencedTableName: TAG
+        validate: true
+- changeSet:
+    id: 001-schema-133
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1633,7 +2030,7 @@ databaseChangeLog:
         referencedTableName: CHAT
         validate: true
 - changeSet:
-    id: 001-schema-107
+    id: 001-schema-134
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1648,22 +2045,22 @@ databaseChangeLog:
         referencedTableName: MESSAGE
         validate: true
 - changeSet:
-    id: 001-schema-108
+    id: 001-schema-135
     author: marc
     changes:
     - addForeignKeyConstraint:
-        baseColumnNames: PERMISSION_ID
-        baseTableName: PERMISSION_LIMITED_TO_CHANNEL
-        constraintName: FKMSTRLXKXF9FO9Y0AN6TLL555Q
+        baseColumnNames: TAGS_ID
+        baseTableName: PERMISSION_OVERWRITE_TAGS
+        constraintName: FKNHEP85PUTF4K1DGJKBG8O9KWK
         deferrable: false
         initiallyDeferred: false
-        onDelete: NO ACTION
+        onDelete: CASCADE
         onUpdate: NO ACTION
         referencedColumnNames: ID
-        referencedTableName: PERMISSION
+        referencedTableName: TAG
         validate: true
 - changeSet:
-    id: 001-schema-109
+    id: 001-schema-136
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1678,22 +2075,37 @@ databaseChangeLog:
         referencedTableName: SERVER
         validate: true
 - changeSet:
-    id: 001-schema-110
+    id: 001-schema-137
     author: marc
     changes:
     - addForeignKeyConstraint:
-        baseColumnNames: PERMISSIONS_ID
-        baseTableName: SERVER_GROUP_PERMISSIONS
-        constraintName: FKNM6ELUMV2768N70PNQR0BRRFF
+        baseColumnNames: SERVER_ID
+        baseTableName: PERMISSION_OVERWRITE
+        constraintName: FKNSG2XA6SPT4DK8L38Y1VM8E7
         deferrable: false
         initiallyDeferred: false
         onDelete: NO ACTION
         onUpdate: NO ACTION
         referencedColumnNames: ID
-        referencedTableName: PERMISSION
+        referencedTableName: SERVER
         validate: true
 - changeSet:
-    id: 001-schema-111
+    id: 001-schema-138
+    author: marc
+    changes:
+    - addForeignKeyConstraint:
+        baseColumnNames: OWNER_ID
+        baseTableName: FILE
+        constraintName: FKOBDWVR0X2KU7KN5AFIV9A5A2O
+        deferrable: false
+        initiallyDeferred: false
+        onDelete: NO ACTION
+        onUpdate: NO ACTION
+        referencedColumnNames: ID
+        referencedTableName: SERVER_USERS
+        validate: true
+- changeSet:
+    id: 001-schema-139
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1708,7 +2120,7 @@ databaseChangeLog:
         referencedTableName: SERVER_GROUP
         validate: true
 - changeSet:
-    id: 001-schema-112
+    id: 001-schema-140
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1723,7 +2135,7 @@ databaseChangeLog:
         referencedTableName: SERVER_USERS
         validate: true
 - changeSet:
-    id: 001-schema-113
+    id: 001-schema-141
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1738,7 +2150,22 @@ databaseChangeLog:
         referencedTableName: CHANNEL
         validate: true
 - changeSet:
-    id: 001-schema-114
+    id: 001-schema-142
+    author: marc
+    changes:
+    - addForeignKeyConstraint:
+        baseColumnNames: BANNED_BY_ID
+        baseTableName: USER_BAN
+        constraintName: FKQY8KV6MSO5XU8EQA05OF6SH4T
+        deferrable: false
+        initiallyDeferred: false
+        onDelete: NO ACTION
+        onUpdate: NO ACTION
+        referencedColumnNames: ID
+        referencedTableName: SERVER_USERS
+        validate: true
+- changeSet:
+    id: 001-schema-143
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1753,7 +2180,7 @@ databaseChangeLog:
         referencedTableName: INVITE
         validate: true
 - changeSet:
-    id: 001-schema-115
+    id: 001-schema-144
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1768,7 +2195,52 @@ databaseChangeLog:
         referencedTableName: INVITE
         validate: true
 - changeSet:
-    id: 001-schema-116
+    id: 001-schema-145
+    author: marc
+    changes:
+    - addForeignKeyConstraint:
+        baseColumnNames: CHANNEL_ID
+        baseTableName: CHANNEL_TAGS
+        constraintName: FKRPINYRJV64ARRALAN9KBN6GPB
+        deferrable: false
+        initiallyDeferred: false
+        onDelete: NO ACTION
+        onUpdate: NO ACTION
+        referencedColumnNames: ID
+        referencedTableName: CHANNEL
+        validate: true
+- changeSet:
+    id: 001-schema-146
+    author: marc
+    changes:
+    - addForeignKeyConstraint:
+        baseColumnNames: PERMISSION_OVERWRITE_ID
+        baseTableName: PERMISSION_OVERWRITE_TAGS
+        constraintName: FKRW11FIGU38EVEL1G1S72HWR9Y
+        deferrable: false
+        initiallyDeferred: false
+        onDelete: CASCADE
+        onUpdate: NO ACTION
+        referencedColumnNames: ID
+        referencedTableName: PERMISSION_OVERWRITE
+        validate: true
+- changeSet:
+    id: 001-schema-147
+    author: marc
+    changes:
+    - addForeignKeyConstraint:
+        baseColumnNames: USER_ID
+        baseTableName: MESSAGE_REACTION
+        constraintName: FKS59QU60QK8WUA4BRC3GCIWNPN
+        deferrable: false
+        initiallyDeferred: false
+        onDelete: NO ACTION
+        onUpdate: NO ACTION
+        referencedColumnNames: ID
+        referencedTableName: SERVER_USERS
+        validate: true
+- changeSet:
+    id: 001-schema-148
     author: marc
     changes:
     - addForeignKeyConstraint:
@@ -1782,56 +2254,4 @@ databaseChangeLog:
         referencedColumnNames: ID
         referencedTableName: SERVER_USERS
         validate: true
-- changeSet:
-    id: 001-schema-user-ban-table
-    author: marc
-    changes:
-    - createTable:
-        columns:
-        - column:
-            constraints:
-              nullable: false
-              primaryKey: true
-              primaryKeyName: PK_USER_BAN
-            name: ID
-            type: UUID
-        - column:
-            name: REASON
-            type: VARCHAR(1024)
-        - column:
-            constraints:
-              nullable: false
-            name: BANNED_AT
-            type: TIMESTAMP WITH TIME ZONE
-        - column:
-            name: BANNED_BY_ID
-            type: VARCHAR(255)
-        tableName: USER_BAN
-- changeSet:
-    id: 001-schema-user-ban-unique
-    author: marc
-    changes:
-    - addUniqueConstraint:
-        columnNames: BAN_ID
-        constraintName: UK_SERVER_USERS_BAN
-        tableName: SERVER_USERS
-- changeSet:
-    id: 001-schema-user-ban-fk-user
-    author: marc
-    changes:
-    - addForeignKeyConstraint:
-        baseColumnNames: BAN_ID
-        baseTableName: SERVER_USERS
-        constraintName: FK_SERVER_USERS_BAN
-        referencedColumnNames: ID
-        referencedTableName: USER_BAN
-- changeSet:
-    id: 001-schema-user-ban-fk-banned-by
-    author: marc
-    changes:
-    - addForeignKeyConstraint:
-        baseColumnNames: BANNED_BY_ID
-        baseTableName: USER_BAN
-        constraintName: FK_USER_BAN_BANNED_BY
-        referencedColumnNames: ID
-        referencedTableName: SERVER_USERS
+

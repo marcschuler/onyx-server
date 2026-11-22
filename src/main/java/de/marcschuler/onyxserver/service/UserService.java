@@ -1,6 +1,7 @@
 package de.marcschuler.onyxserver.service;
 
 import com.nimbusds.jose.jwk.OctetKeyPair;
+import de.marcschuler.onyxserver.data.Group;
 import de.marcschuler.onyxserver.data.User;
 import de.marcschuler.onyxserver.data.UserBan;
 import de.marcschuler.onyxserver.data.file.File;
@@ -14,7 +15,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -33,6 +36,10 @@ public class UserService {
 
     public Optional<User> findById(String id) {
         return userRepository.findById(id);
+    }
+
+    public List<User> findAllById(Collection<String> ids) {
+        return userRepository.findAllById(ids);
     }
 
     public List<User> all() {
@@ -57,13 +64,16 @@ public class UserService {
      *
      * @param user     the user to ban
      * @param message  the reason, shown to the user. may be null
+     * @param duration how long the ban lasts, null for a permanent ban
      * @param bannedBy the user who issued the ban, null if banned by the system
      */
-    public void ban(User user, @Nullable String message, @Nullable User bannedBy) {
-        log.info("Banning user {}", user.getId());
+    public void ban(User user, @Nullable String message, @Nullable Duration duration, @Nullable User bannedBy) {
+        log.info("Banning user {} {}", user.getId(), duration != null ? "for " + duration : "permanently");
+        var now = Instant.now();
         var ban = new UserBan();
         ban.setReason(message);
-        ban.setBannedAt(Instant.now());
+        ban.setBannedAt(now);
+        ban.setBannedUntil(duration != null ? now.plus(duration) : null);
         ban.setBannedBy(bannedBy);
         user.setBan(ban);
         save(user);
@@ -85,6 +95,38 @@ public class UserService {
         log.info("Unbanning user {}", user.getId());
         user.setBan(null);
         save(user);
+        webSocketConnectionService.serverStateChanged(user.getId());
+    }
+
+    /**
+     * Gives the user access to the server: users pending access see nothing
+     */
+    public void activate(User user) {
+        log.info("Activating user {}", user.getId());
+        user.setPendingAccess(false);
+        save(user);
+        webSocketConnectionService.serverStateChanged(user.getId());
+    }
+
+    /**
+     * Adds the group to the user. The overwrites of the group can change what the user sees
+     */
+    public void addGroup(User user, Group group) {
+        user.getGroups().add(group);
+        save(user);
+        webSocketConnectionService.serverStateChanged(user.getId());
+    }
+
+    /**
+     * Removes the group from the user. The overwrites of the group can change what the user sees
+     *
+     * @throws IllegalStateException if the user is not in the group
+     */
+    public void removeGroup(User user, Group group) {
+        if (!user.getGroups().remove(group))
+            throw new IllegalStateException("User is not in group");
+        save(user);
+        webSocketConnectionService.serverStateChanged(user.getId());
     }
 
 
@@ -98,9 +140,7 @@ public class UserService {
         user.setKnownSince(Instant.now());
         user.setPendingAccess(false);
 
-        //set default groups
-        var groups = groupService.getGroupsDefaultForNewUser();
-        user.setGroups(new HashSet<>(groups));
+        user.setGroups(new HashSet<>());
 
         userRepository.save(user);
         return user;

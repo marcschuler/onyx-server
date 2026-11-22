@@ -4,10 +4,6 @@ import de.marcschuler.onyxserver.OnyxTest;
 import de.marcschuler.onyxserver.TestService;
 import de.marcschuler.onyxserver.dto.SectionCreateDTO;
 import de.marcschuler.onyxserver.service.websocket.WebSocketConnectionService;
-import de.marcschuler.onyxserver.webclient.messages.section.SectionChangeEvent;
-import de.marcschuler.onyxserver.webclient.messages.section.SectionCreateEvent;
-import de.marcschuler.onyxserver.webclient.messages.section.SectionDeleteEvent;
-import de.marcschuler.onyxserver.webclient.messages.section.SectionMoveEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,7 +16,8 @@ import org.springframework.web.client.RestClient;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.isA;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -79,7 +76,7 @@ class SectionControllerTest {
         assertNotNull(response.getBody());
         assertTrue(response.getBody().contains("New Section"));
 
-        verify(webSocketConnectionService).sendToAll(isA(SectionCreateEvent.class));
+        verify(webSocketConnectionService).serverStateChanged(null);
     }
 
     @Test
@@ -97,8 +94,10 @@ class SectionControllerTest {
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
         assertTrue(response.getBody().contains("Updated Lobby"));
+        // the channels of the body are ignored: a client only knows the channels it sees
+        assertTrue(response.getBody().contains(TestService.CHANNEL_LOBBY_ID.toString()), "channels are kept");
 
-        verify(webSocketConnectionService).sendToAll(isA(SectionChangeEvent.class));
+        verify(webSocketConnectionService).sendToClientsSeeingSection(eq(TestService.SECTION_LOBBY_ID), any());
     }
 
     @Test
@@ -109,7 +108,7 @@ class SectionControllerTest {
                 .toBodilessEntity();
         assertEquals(HttpStatus.OK, response.getStatusCode());
 
-        verify(webSocketConnectionService).sendToAll(isA(SectionMoveEvent.class));
+        verify(webSocketConnectionService).sendToClientsSeeingSection(eq(TestService.SECTION_LOBBY_ID), any());
     }
 
     @Test
@@ -120,7 +119,7 @@ class SectionControllerTest {
                 .toBodilessEntity();
         assertEquals(HttpStatus.OK, response.getStatusCode());
 
-        verify(webSocketConnectionService).sendToAll(isA(SectionDeleteEvent.class));
+        verify(webSocketConnectionService).serverStateChanged(null);
     }
 
     @Test

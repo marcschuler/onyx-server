@@ -1,7 +1,6 @@
 package de.marcschuler.onyxserver.webclient.handler;
 
 import de.marcschuler.onyxserver.data.Channel;
-import de.marcschuler.onyxserver.data.User;
 import de.marcschuler.onyxserver.service.websocket.WebSocketConnectionService;
 import de.marcschuler.onyxserver.webclient.ClientMessage;
 import de.marcschuler.onyxserver.webclient.WebClient;
@@ -36,11 +35,9 @@ class PeerEventHandlerTest {
     private PeerEventHandler peerEventHandler;
 
     private WebClient client(String userId, Channel channel) {
-        var user = new User();
-        user.setId(userId);
-        var client = spy(new WebClient(webSocketConnectionService, mock(WebSocketSession.class), user));
+        var client = spy(new WebClient(webSocketConnectionService, mock(WebSocketSession.class), userId));
         client.setState(WebClientState.LOGGED_IN);
-        client.setChannel(channel);
+        client.joinChannel(channel);
         return client;
     }
 

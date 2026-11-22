@@ -2,7 +2,6 @@ package de.marcschuler.onyxserver.service;
 
 import de.marcschuler.onyxserver.OnyxTest;
 import de.marcschuler.onyxserver.TestService;
-import de.marcschuler.onyxserver.data.Group;
 import de.marcschuler.onyxserver.service.websocket.WebSocketConnectionService;
 import de.marcschuler.onyxserver.webclient.messages.client.ClientChangeEvent;
 import org.junit.jupiter.api.Test;
@@ -12,9 +11,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayInputStream;
+import java.time.Duration;
+import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 @OnyxTest
@@ -50,11 +52,49 @@ class UserServiceTest {
     void testBanOfflineUser() {
         var user = testService.userUser();
 
-        userService.ban(user, "Test ban", null);
+        userService.ban(user, "Test ban", null, null);
 
         assertTrue(user.isBanned());
         assertEquals("Test ban", user.getBan().getReason());
         verify(webSocketConnectionService).clientFromKeyId(user.getId());
+    }
+
+    @Test
+    void testAddAndRemoveGroupUpdatesTheClientsOfTheUser() {
+        var user = testService.userUser();
+        var group = testService.groupMod();
+
+        userService.addGroup(user, group);
+        assertTrue(user.getGroups().contains(group));
+
+        userService.removeGroup(user, group);
+        assertFalse(user.getGroups().contains(group));
+        assertThrows(IllegalStateException.class, () -> userService.removeGroup(user, group));
+
+        verify(webSocketConnectionService, times(2)).serverStateChanged(user.getId());
+    }
+
+    @Test
+    void testActivateUpdatesTheClientsOfTheUser() {
+        var user = testService.userUser();
+        user.setPendingAccess(true);
+
+        userService.activate(user);
+
+        assertFalse(user.isPendingAccess());
+        verify(webSocketConnectionService).serverStateChanged(user.getId());
+    }
+
+    @Test
+    void testTemporaryBanEnds() {
+        var user = testService.userUser();
+
+        userService.ban(user, null, Duration.ofHours(1), null);
+        assertTrue(user.isBanned(), "ban is running");
+        assertNotNull(user.getBan().getBannedUntil());
+
+        user.getBan().setBannedUntil(Instant.now().minusSeconds(1));
+        assertFalse(user.isBanned(), "ban has ended");
     }
 
     @Test
@@ -63,7 +103,7 @@ class UserServiceTest {
         var multipartFile = new MockMultipartFile(
                 "file", "avatar.png", "image/png",
                 new ByteArrayInputStream("fake-avatar-data".getBytes()));
-        var file = fileService.uploadFile(multipartFile);
+        var file = fileService.uploadFile(multipartFile, null);
 
         userService.setUserAvatar(user, file);
 
@@ -72,14 +112,14 @@ class UserServiceTest {
     }
 
     @Test
-    void testRegisterUserGetsDefaultGroup() {
+    void testRegisterUser() {
         var keyPair = cryptoService.generateKeyPair();
         var user = userService.registerUser("newcomer", keyPair);
 
         assertNotNull(user.getId());
         assertEquals("newcomer", user.getUsername());
         assertFalse(user.isPendingAccess());
-        assertFalse(user.getGroups().isEmpty());
-        assertTrue(user.getGroups().stream().anyMatch(Group::isDefaultForNewUsers));
+        assertEquals(user.getId(), cryptoService.generateKeyId(keyPair));
+        assertTrue(userService.findById(user.getId()).isPresent(), "user is saved");
     }
 }

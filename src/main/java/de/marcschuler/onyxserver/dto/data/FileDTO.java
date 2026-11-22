@@ -24,4 +24,6 @@ public class FileDTO {
     @NotNull
     private long size;
 
+    private String accessJwt;
+
 }

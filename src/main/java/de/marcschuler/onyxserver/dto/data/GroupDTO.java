@@ -1,6 +1,5 @@
 package de.marcschuler.onyxserver.dto.data;
 
-import de.marcschuler.onyxserver.dto.PermissionDTO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -23,8 +22,6 @@ public class GroupDTO {
     private String name;
     private String description;
 
-    private FileDTO icon;
-
     private List<GroupDTO> inheritsFrom;
 
     @NotNull
@@ -32,9 +29,6 @@ public class GroupDTO {
     @NotNull
     private boolean defaultForNewUsers;
 
-
-    private List<PermissionDTO> permissions;
-
     @NotNull
-    private boolean label;
+    private boolean labeled;
 }

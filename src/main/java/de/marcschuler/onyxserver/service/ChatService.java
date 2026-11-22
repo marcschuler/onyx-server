@@ -3,6 +3,7 @@ package de.marcschuler.onyxserver.service;
 import de.marcschuler.onyxserver.data.Channel;
 import de.marcschuler.onyxserver.data.Chat;
 import de.marcschuler.onyxserver.data.User;
+import de.marcschuler.onyxserver.data.file.FileScope;
 import de.marcschuler.onyxserver.data.message.*;
 import de.marcschuler.onyxserver.dto.data.message.*;
 import de.marcschuler.onyxserver.error.ChatDisabledException;
@@ -19,6 +20,8 @@ import de.marcschuler.onyxserver.webclient.messages.chat.MessageReactionAddEvent
 import de.marcschuler.onyxserver.webclient.messages.chat.MessageReactionRemoveEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.id.uuid.UuidVersion7Strategy;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -56,37 +59,41 @@ public class ChatService {
         return messageRepository.getMessagesByChatIs(chat);
     }
 
+    /**
+     * Creates a message and sends it to the clients. Files in the message are attached to the chat.
+     * Runs in one transaction, so a rejected message does not attach any of its files.
+     */
+    @Transactional
     public Message createMessage(Chat chat, User user, MessageCreationDTO messageCreationDTO) {
         var message = new Message();
         message.setChat(chat);
-        message.setId(UUID.randomUUID());
         message.setUser(user);
         message.setContent(
                 messageCreationDTO.getContent().stream()
-                        .map(this::createMessageContent).toList());
+                        .map(c -> createMessageContent(c, user, FileScope.CHAT, chat)).toList());
         message.setTimestamp(Instant.now());
         if (messageCreationDTO.getRepliesTo() != null)
             message.setRepliesTo(messageById(messageCreationDTO.getRepliesTo()).orElseThrow());
 
-        //if it is a channel, check the chat state
+        // check the chat state of the channel
+        var channel = getChannelForChat(chat);
         boolean temporary = false;
-        var mode = getChannelForChat(chat)
-                .map(Channel::getChatMode);
-        if (mode.isPresent()) {
-            switch (mode.get()) {
-                case NONE -> {
-                    throw new ChatDisabledException();
-                }
-                case TEMPORARY -> {
-                    temporary = true;
-                }
-                case FULL -> {
-                }
+        switch (channel.getChatMode()) {
+            case NONE -> {
+                throw new ChatDisabledException();
+            }
+            case TEMPORARY -> {
+                temporary = true;
+                // never saved, so Hibernate does not generate the id
+                message.setId(UuidVersion7Strategy.INSTANCE.generateUuid(null));
+            }
+            case FULL -> {
             }
         }
 
+        // flush, so the message is stored before the clients are notified
         if (!temporary)
-            messageRepository.save(message);
+            messageRepository.saveAndFlush(message);
 
 
         log.info("New message in chat {}", chat.getId());
@@ -94,13 +101,20 @@ public class ChatService {
         var messageDto = messageMapper.mapToDTO(message);
         if (temporary)
             messageDto.setTemporary(true);
-        var chatMessageEvent = new ChatMessageEvent(chat.getId(), messageDto);
-        this.webSocketConnectionService.clients()
-                .forEach(client -> client.send(chatMessageEvent));
+        // only clients that can read the chat
+        webSocketConnectionService.sendToClientsReading(channel.getId(), new ChatMessageEvent(chat.getId(), messageDto));
         return message;
     }
 
-    public MessageContent createMessageContent(MessageContentDTO messageContent) {
+    /**
+     * Creates the entity of a message content. Contained files are attached, see {@link FileService#attach}
+     *
+     * @param messageContent the content
+     * @param actor          the user creating the content
+     * @param scope          what contained files are attached to
+     * @param chat           the chat for {@link FileScope#CHAT}, {@code null} otherwise
+     */
+    public MessageContent createMessageContent(MessageContentDTO messageContent, User actor, FileScope scope, @Nullable Chat chat) {
         return switch (messageContent) {
             case TextMessageContentDTO dto -> {
                 if (dto.getText().trim().isEmpty())
@@ -117,17 +131,25 @@ public class ChatService {
                 yield c;
             }
             case FileMessageContentDTO dto -> {
+                if (dto.getFile() == null || dto.getFile().getId() == null)
+                    throw new InvalidMessageException("file content needs a file");
                 var c = new FileMessageContent();
-                var file = fileService.get(dto.getFile().getId()).orElseThrow();
-                c.setFile(file);
+                c.setFile(fileService.attach(dto.getFile().getId(), actor, scope, chat));
                 yield c;
             }
             case null, default -> throw new IllegalStateException("Message Content " + messageContent + " not found");
         };
     }
 
-    public Optional<Channel> getChannelForChat(Chat chat) {
-        return channelRepository.findChannelByChatIs(chat);
+    /**
+     * Every chat currently belongs to a channel, so a chat without one is a bug.
+     * Permissions for a chat are checked on its channel.
+     *
+     * @throws IllegalStateException if the chat has no channel
+     */
+    public Channel getChannelForChat(Chat chat) {
+        return channelRepository.findChannelByChatIs(chat)
+                .orElseThrow(() -> new IllegalStateException("Chat " + chat.getId() + " has no channel"));
     }
 
     public Page<Message> page(Chat chat, Pageable page) {
@@ -145,7 +167,7 @@ public class ChatService {
     public void deleteMessage(Chat chat, Message message) {
         chat.getMessages().removeIf(m -> m.getId().equals(message.getId()));
         chatRepository.save(chat);
-        this.webSocketConnectionService.sendToAll(new MessageDeleteEvent(message.getId()));
+        webSocketConnectionService.sendToClientsReading(getChannelForChat(chat).getId(), new MessageDeleteEvent(message.getId()));
     }
 
     /**
@@ -182,7 +204,7 @@ public class ChatService {
         var saved = message.getReactions().stream()
                 .filter(r -> r.getUser().getId().equals(user.getId()) && r.getEmoji().equals(e))
                 .findAny().orElseThrow();
-        webSocketConnectionService.sendToAll(
+        webSocketConnectionService.sendToClientsReading(getChannelForChat(message.getChat()).getId(),
                 new MessageReactionAddEvent(message.getChat().getId(), messageMapper.mapToDTO(saved)));
         return saved;
     }
@@ -200,7 +222,7 @@ public class ChatService {
             return;
         message.getReactions().remove(reaction.get());
         messageRepository.save(message);
-        webSocketConnectionService.sendToAll(
+        webSocketConnectionService.sendToClientsReading(getChannelForChat(message.getChat()).getId(),
                 new MessageReactionRemoveEvent(message.getChat().getId(), message.getId(), reaction.get().getId()));
     }
 }

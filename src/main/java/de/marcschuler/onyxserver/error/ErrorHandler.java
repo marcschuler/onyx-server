@@ -27,6 +27,12 @@ public class ErrorHandler {
         return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
+    @ExceptionHandler(ResourceLimitExceededException.class)
+    public ResponseEntity<ProblemDetail> handleResourceLimitExceeded(ResourceLimitExceededException ex) {
+        log.warn("Resource limit exceeded: {} (max {})", ex.getLimit(), ex.getMax());
+        return buildResponse(HttpStatus.CONTENT_TOO_LARGE, ex.getMessage(), ex.getLimit() + " is " + ex.getMax());
+    }
+
     @ExceptionHandler(InvalidMessageException.class)
     public ResponseEntity<ProblemDetail> handleInvalidMessageException(InvalidMessageException ex) {
         log.error("Could not handle message", ex);
@@ -61,7 +67,7 @@ public class ErrorHandler {
     @ExceptionHandler(PermissionDeniedException.class)
     public ResponseEntity<ProblemDetail> handlePermissionDenied(PermissionDeniedException ex) {
         log.error("Permission denied for user request", ex);
-        return buildResponse(HttpStatus.FORBIDDEN, ex.getMessage(),"Could not execute action '" + ex.getPermissionType() + "'");
+        return buildResponse(HttpStatus.FORBIDDEN, ex.getMessage(),"Could not execute action '" + ex.getPermission() + "'");
     }
 
 
@@ -69,6 +75,14 @@ public class ErrorHandler {
     public ResponseEntity<ProblemDetail> handleInviteException(InviteException ex) {
         log.error("Invite cannot be done", ex);
         return buildResponse(HttpStatus.FORBIDDEN, ex.getMessage());
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ProblemDetail> onConstraintViolation(ConstraintViolationException ex) {
+        var errorString = ex.getConstraintViolations().stream()
+                .map(cv -> cv.getPropertyPath() + ": " + cv.getMessage())
+                .collect(Collectors.joining("\n"));
+        return buildResponse(HttpStatus.BAD_REQUEST, "Invalid data:\n" + errorString);
     }
 
     //TODO rework needed?

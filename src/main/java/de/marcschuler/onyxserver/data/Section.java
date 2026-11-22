@@ -26,15 +26,19 @@ public class Section {
     @Size(max = 32)
     private String password;
 
+    @ManyToMany(fetch = FetchType.EAGER)
+    private List<Tag> tags = new ArrayList<>();
+
     @OneToMany(
             cascade = CascadeType.ALL,
-             fetch = FetchType.EAGER
+            fetch = FetchType.EAGER
     )
-    @JoinColumn(name="section_id")
+    // nullable = false: the column is NOT NULL, so Hibernate must write it with the insert, not set it afterwards
+    @JoinColumn(name = "section_id", nullable = false)
     @OrderColumn(name = "channel_order")
     private List<Channel> channels = new ArrayList<>();
 
-    @ManyToOne
+    @ManyToOne(optional = false)
     @ToString.Exclude
     @JsonIgnore
     @JoinColumn(name = "server_id", insertable = false, updatable = false)

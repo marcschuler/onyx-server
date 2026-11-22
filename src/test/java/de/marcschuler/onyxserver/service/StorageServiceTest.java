@@ -18,14 +18,12 @@ import static org.junit.jupiter.api.Assertions.*;
 class StorageServiceTest {
 
     private Path basePath;
-    private Path cacheBasePath;
     private StorageService storageService;
 
     @BeforeEach
     void setUp() throws IOException {
         basePath = Files.createTempDirectory("storage-test");
-        cacheBasePath = Files.createTempDirectory("cache-test");
-        storageService = new StorageService(basePath, cacheBasePath);
+        storageService = new StorageService(basePath, true);
     }
 
     @Test
@@ -84,6 +82,12 @@ class StorageServiceTest {
         assertTrue(storageService.isImageType(jpeg));
         assertTrue(storageService.isImageType(png));
         assertFalse(storageService.isImageType(txt));
+    }
+
+    @Test
+    void persistent_isExposed() {
+        assertTrue(storageService.isPersistent());
+        assertFalse(new StorageService(basePath, false).isPersistent());
     }
 
     @Test

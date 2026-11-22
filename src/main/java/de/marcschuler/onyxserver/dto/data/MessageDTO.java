@@ -28,6 +28,7 @@ public class MessageDTO {
     @NotNull
     private UUID chatId;
 
+    @NotNull
     private boolean temporary;
 
     @NotNull

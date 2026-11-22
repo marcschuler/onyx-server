@@ -4,10 +4,9 @@ import de.marcschuler.onyxserver.OnyxTest;
 import de.marcschuler.onyxserver.TestService;
 import de.marcschuler.onyxserver.dto.ChannelCreateDTO;
 import de.marcschuler.onyxserver.dto.data.ChannelDTO;
+import de.marcschuler.onyxserver.repository.ChannelRepository;
+import de.marcschuler.onyxserver.repository.PermissionOverwriteRepository;
 import de.marcschuler.onyxserver.service.websocket.WebSocketConnectionService;
-import de.marcschuler.onyxserver.webclient.messages.channel.ChannelCreateEvent;
-import de.marcschuler.onyxserver.webclient.messages.channel.ChannelDeleteEvent;
-import de.marcschuler.onyxserver.webclient.messages.channel.ChannelMoveEvent;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,9 +17,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.ObjectMapper;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.mockito.ArgumentMatchers.isA;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -36,6 +36,10 @@ class ChannelControllerTest {
     private TestService testService;
     @Autowired
     private ObjectMapper mapper;
+    @Autowired
+    private ChannelRepository channelRepository;
+    @Autowired
+    private PermissionOverwriteRepository permissionOverwriteRepository;
 
     @MockitoBean
     private WebSocketConnectionService webSocketConnectionService;
@@ -68,7 +72,7 @@ class ChannelControllerTest {
         assertNotNull(channel.getId());
         assertEquals("New Channel Name", channel.getName());
 
-        verify(webSocketConnectionService).sendToAll(isA(ChannelCreateEvent.class));
+        verify(webSocketConnectionService).serverStateChanged(null);
     }
 
     @Test
@@ -93,7 +97,7 @@ class ChannelControllerTest {
                 .retrieve()
                 .toBodilessEntity();
 
-        verify(webSocketConnectionService).sendToAll(isA(ChannelDeleteEvent.class));
+        verify(webSocketConnectionService, atLeastOnce()).serverStateChanged(null);
     }
 
     @Test
@@ -107,7 +111,7 @@ class ChannelControllerTest {
                 .retrieve()
                 .toBodilessEntity();
 
-        verify(webSocketConnectionService).sendToAll(isA(ChannelMoveEvent.class));
+        verify(webSocketConnectionService).sendToClientsSeeingChannel(eq(channel.getId()), any());
     }
 
     @Test
@@ -123,6 +127,20 @@ class ChannelControllerTest {
                 .retrieve()
                 .toBodilessEntity();
 
-        verify(webSocketConnectionService).sendToAll(isA(ChannelMoveEvent.class));
+        // only the clients that saw the channel before (and still do) get the move
+        verify(webSocketConnectionService).clientsSeeingChannel(channel.getId());
+    }
+
+    @Test
+    void testDeleteChannelWithPermissionOverwrites() {
+        // Team has overwrites in sql/base.sql, they go with the channel
+        restClient.delete()
+                .uri("/v0/channel/{id}", TestService.CHANNEL_TEAM_ID)
+                .retrieve()
+                .toBodilessEntity();
+
+        assertTrue(channelRepository.findById(TestService.CHANNEL_TEAM_ID).isEmpty());
+        assertTrue(permissionOverwriteRepository.findAll().stream()
+                .noneMatch(o -> o.getChannel() != null && o.getChannel().getId().equals(TestService.CHANNEL_TEAM_ID)));
     }
 }

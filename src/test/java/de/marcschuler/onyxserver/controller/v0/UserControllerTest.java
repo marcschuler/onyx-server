@@ -2,9 +2,11 @@ package de.marcschuler.onyxserver.controller.v0;
 
 import de.marcschuler.onyxserver.OnyxTest;
 import de.marcschuler.onyxserver.TestService;
+import de.marcschuler.onyxserver.dto.BanRequestDTO;
 import de.marcschuler.onyxserver.dto.InviteResponseDto;
 import de.marcschuler.onyxserver.dto.KickRequestDTO;
 import de.marcschuler.onyxserver.dto.data.*;
+import de.marcschuler.onyxserver.repository.UserRepository;
 import de.marcschuler.onyxserver.webclient.KickReason;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +22,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -36,6 +39,8 @@ class UserControllerTest {
 
     @Autowired
     private TestService testService;
+    @Autowired
+    private UserRepository userRepository;
 
     private RestClient restClient;
     private RestClient adminClient;
@@ -77,6 +82,7 @@ class UserControllerTest {
     void testBanAndUnban() {
         var banned = adminClient.put()
                 .uri("/v0/user/{id}/state/ban", TestService.USER_USER_ID)
+                .body(new BanRequestDTO())
                 .retrieve()
                 .body(UserExtendedDTO.class);
         assertNotNull(banned);
@@ -89,6 +95,57 @@ class UserControllerTest {
                 .body(UserExtendedDTO.class);
         assertNotNull(unbanned);
         assertNull(unbanned.getBan(), "user is unbanned");
+    }
+
+    @Test
+    void testTemporaryBan() {
+        var request = new BanRequestDTO();
+        request.setReason("spam");
+        request.setDuration(Duration.ofHours(2));
+
+        var banned = adminClient.put()
+                .uri("/v0/user/{id}/state/ban", TestService.USER_USER_ID)
+                .body(request)
+                .retrieve()
+                .body(UserExtendedDTO.class);
+
+        assertNotNull(banned);
+        assertEquals("spam", banned.getBan().getReason());
+        assertNotNull(banned.getBan().getBannedUntil(), "temporary");
+        assertEquals(Duration.ofHours(2), Duration.between(banned.getBan().getBannedAt(), banned.getBan().getBannedUntil()));
+        assertTrue(userRepository.findById(TestService.USER_USER_ID).orElseThrow().isBanned());
+    }
+
+    @Test
+    void testPermanentBanWithReason() {
+        var request = new BanRequestDTO();
+        request.setReason("for good");
+
+        var banned = adminClient.put()
+                .uri("/v0/user/{id}/state/ban", TestService.USER_USER_ID)
+                .body(request)
+                .retrieve()
+                .body(UserExtendedDTO.class);
+
+        assertNotNull(banned);
+        assertEquals("for good", banned.getBan().getReason());
+        assertNull(banned.getBan().getBannedUntil(), "permanent");
+    }
+
+    @Test
+    void testBanWithoutPositiveDurationIsRejected() {
+        for (var duration : List.of(Duration.ZERO, Duration.ofMinutes(-5))) {
+            var request = new BanRequestDTO();
+            request.setDuration(duration);
+
+            var exception = assertThrows(HttpClientErrorException.class, () -> adminClient.put()
+                    .uri("/v0/user/{id}/state/ban", TestService.USER_USER_ID)
+                    .body(request)
+                    .retrieve()
+                    .toBodilessEntity(), duration.toString());
+            assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode(), duration.toString());
+        }
+        assertFalse(userRepository.findById(TestService.USER_USER_ID).orElseThrow().isBanned());
     }
 
     @Test
@@ -134,6 +191,19 @@ class UserControllerTest {
                 .body(byte[].class);
         assertNotNull(avatar);
         assertTrue(avatar.length > 0);
+
+        // avatars are visible to every user, but not without login
+        var download = restClient.get()
+                .uri("/v0/storage/{fileId}/download", file.getId())
+                .retrieve()
+                .body(byte[].class);
+        assertArrayEquals("fake-avatar-data".getBytes(), download);
+        var anonymous = RestClient.create("http://localhost:" + port);
+        var ex = assertThrows(HttpClientErrorException.class, () -> anonymous.get()
+                .uri("/v0/user/{id}/avatar", TestService.USER_ADMIN_ID)
+                .retrieve()
+                .toBodilessEntity());
+        assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
     }
 
     @Test
@@ -168,23 +238,30 @@ class UserControllerTest {
 
     @Test
     void testActivateUser() {
-        var user = restClient.get()
-                .uri("/v0/user/")
-                .retrieve()
-                .body(new ParameterizedTypeReference<List<UserExtendedDTO>>() {})
-                .stream()
-                .filter(u -> TestService.USER_USER_ID.equals(u.getId()))
-                .findFirst()
-                .orElseThrow();
+        var pending = testService.userUser();
+        pending.setPendingAccess(true);
+        userRepository.save(pending);
 
-        if (user.isPendingAccess()) {
-            var activated = adminClient.put()
-                    .uri("/v0/user/{id}/state/active", TestService.USER_USER_ID)
-                    .retrieve()
-                    .body(UserExtendedDTO.class);
-            assertNotNull(activated);
-            assertFalse(activated.isPendingAccess());
-        }
+        var activated = adminClient.put()
+                .uri("/v0/user/{id}/state/active", TestService.USER_USER_ID)
+                .retrieve()
+                .body(UserExtendedDTO.class);
+        assertNotNull(activated);
+        assertFalse(activated.isPendingAccess());
+        assertFalse(userRepository.findById(TestService.USER_USER_ID).orElseThrow().isPendingAccess());
+    }
+
+    @Test
+    void testPendingUserCannotActivateThemself() {
+        var pending = testService.userUser();
+        pending.setPendingAccess(true);
+        userRepository.save(pending);
+
+        var ex = assertThrows(HttpClientErrorException.class, () -> restClient.put()
+                .uri("/v0/user/{id}/state/active", TestService.USER_USER_ID)
+                .retrieve()
+                .toBodilessEntity());
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
     }
 
     @Test

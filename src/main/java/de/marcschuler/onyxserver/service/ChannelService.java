@@ -11,8 +11,6 @@ import de.marcschuler.onyxserver.repository.SectionRepository;
 import de.marcschuler.onyxserver.service.websocket.WebSocketConnectionService;
 import de.marcschuler.onyxserver.service.websocket.WebSocketService;
 import de.marcschuler.onyxserver.webclient.messages.channel.ChannelChangeEvent;
-import de.marcschuler.onyxserver.webclient.messages.channel.ChannelCreateEvent;
-import de.marcschuler.onyxserver.webclient.messages.channel.ChannelDeleteEvent;
 import de.marcschuler.onyxserver.webclient.messages.channel.ChannelMoveEvent;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -20,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -35,6 +34,7 @@ public class ChannelService {
     private final ChannelRepository channelRepository;
 
     private final ServerMapper serverMapper;
+    private final PermissionOverwriteService permissionOverwriteService;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -44,12 +44,11 @@ public class ChannelService {
         channel.setName(name);
         channel.setChat(new Chat());
         section.getChannels().add(channel);
-        channel = channelRepository.save(channel);
-        sectionRepository.save(section);
-        webSocketConnectionService.sendToAll(new ChannelCreateEvent(
-                section.getId(), section.getChannels().indexOf(channel),
-                serverMapper.mapToDTO(channel)
-        ));
+        // saved through the section: the section writes section_id and the order of the channel
+        var saved = sectionRepository.save(section);
+        channel = saved.getChannels().getLast();
+        // the clients that can see the channel get a ChannelCreateEvent
+        webSocketConnectionService.serverStateChanged(null);
         log.info("Creating channel {} ({})", channel.getName(), channel.getId());
         return channel;
     }
@@ -63,9 +62,13 @@ public class ChannelService {
         var section = channel.getSection();
         Util.reorder(section.getChannels(), channel, newOrder);
         sectionRepository.save(section);
-        webSocketConnectionService.sendToAll(new ChannelMoveEvent(
-                channel.getId(), newOrder, null
-        ));
+
+        // directly, not as event: the states must have the new order before the move is sent.
+        // The diff sends nothing, reordering changes no visibility
+        webSocketService.updateAllClientServerState();
+        // the order among the channels the client sees, not of the server
+        webSocketConnectionService.sendToClientsSeeingChannel(channel.getId(), client ->
+                new ChannelMoveEvent(channel.getId(), client.getServerState().channelOrder(channel.getId()), null));
     }
 
     public void move(Channel channel, Section newSection, int newOrder) {
@@ -76,16 +79,19 @@ public class ChannelService {
         log.info("Moving channel {} to section {} and order {}", channel.getName(), newSection.getName(), newOrder);
         var oldSection = channel.getSection();
 
-        newSection.getChannels().add(newOrder, channel);
-        sectionRepository.save(newSection);
-        channelRepository.save(channel);
-
         oldSection.getChannels().remove(channel);
-        sectionRepository.save(oldSection);
+        newSection.getChannels().add(newOrder, channel);
+        sectionRepository.saveAll(List.of(oldSection, newSection));
 
-        webSocketConnectionService.sendToAll(
-                new ChannelMoveEvent(channel.getId(), newOrder, newSection.getId())
-        );
+        // the section decides about visibility too: clients that can't see the channel anymore get a delete, new ones
+        // a create (at the right place). Only the clients that saw it before and after get a move.
+        // Directly, not as event: the states must be updated before the move is sent
+        var sawBefore = webSocketConnectionService.clientsSeeingChannel(channel.getId());
+        webSocketService.updateAllClientServerState();
+        sawBefore.stream()
+                .filter(client -> client.getServerState().seesChannel(channel.getId()))
+                .forEach(client -> client.send(new ChannelMoveEvent(channel.getId(),
+                        client.getServerState().channelOrder(channel.getId()), newSection.getId())));
     }
 
     public void delete(Channel channel) {
@@ -94,17 +100,21 @@ public class ChannelService {
         webSocketService.getClientsInChannel(channel)
                 .forEach(client -> client.leaveChannel());
 
+        permissionOverwriteService.deleteAllOf(channel);
         section.getChannels().removeIf(c -> c.equals(channel));
         sectionRepository.save(section);
+        channelRepository.delete(channel);
 
-        webSocketConnectionService.sendToAll(new ChannelDeleteEvent(channel.getId()));
+        // the clients that could see the channel get a ChannelDeleteEvent
+        webSocketConnectionService.serverStateChanged(null);
         log.info("Removed channel {}:{}", channel.getId(), channel.getName());
     }
 
     public void edit(Channel channel, ChannelDTO channelDTO) {
         serverMapper.update(channel, channelDTO);
         channelRepository.save(channel);
-        webSocketConnectionService.sendToAll(new ChannelChangeEvent(serverMapper.mapToDTO(channel)));
+        var channelDto = serverMapper.mapToDTO(channel);
+        webSocketConnectionService.sendToClientsSeeingChannel(channel.getId(), client -> new ChannelChangeEvent(channelDto));
 
         //if voice not allowed (anymore), remove all existing users
         if (channel.getVoiceMode() == Channel.VoiceMode.NONE) {
@@ -118,13 +128,13 @@ public class ChannelService {
     }
 
     /**
-     * Returns the channel for a chat.
-     * May return nothing if a chat is not within a channel (future feature)
+     * Every chat currently belongs to a channel, so a chat without one is a bug.
+     * Permissions for a chat are checked on its channel.
      *
-     * @param chat the chat
-     * @return the channel if connected
+     * @throws IllegalStateException if the chat has no channel
      */
-    public Optional<Channel> getByChat(Chat chat) {
-        return channelRepository.findById(chat.getId());
+    public Channel getByChat(Chat chat) {
+        return channelRepository.findChannelByChatIs(chat)
+                .orElseThrow(() -> new IllegalStateException("Chat " + chat.getId() + " has no channel"));
     }
 }

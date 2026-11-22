@@ -6,6 +6,7 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.ToString;
+import org.hibernate.annotations.UuidGenerator;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -16,7 +17,13 @@ import java.util.UUID;
 @Entity
 @Data
 public class Message {
+    /**
+     * Version 7, sortable by creation time. Assigned by Hibernate on insert.
+     * Temporary messages are never saved, so their id is assigned in code with
+     * {@link org.hibernate.id.uuid.UuidVersion7Strategy}.
+     */
     @Id
+    @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
     private UUID id;
 
     @ManyToOne

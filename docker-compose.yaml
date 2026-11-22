@@ -4,6 +4,10 @@ services:
     # command: ["--emergency-grant-admin-power"] for resetting admin groups after you locked yoruself out
     ports:
       - "8080:8080"
+    environment:
+      - ONYX_AUTH_SERVER=http://localhost:8080 # your servers origin
+      #- ONYX_GAMEINTEGRATION_STEAM_APIKEY=... # if you want to use steam integration
+
     volumes:
       - onyx-data:/data/data
       - onyx-database:/data/database

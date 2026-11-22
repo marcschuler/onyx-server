@@ -4,6 +4,8 @@ import de.marcschuler.onyxserver.OnyxTest;
 import de.marcschuler.onyxserver.TestService;
 import de.marcschuler.onyxserver.dto.GroupCreateDTO;
 import de.marcschuler.onyxserver.dto.data.GroupDTO;
+import de.marcschuler.onyxserver.repository.GroupRepository;
+import de.marcschuler.onyxserver.repository.PermissionOverwriteRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +30,10 @@ class GroupControllerTest {
 
     @Autowired
     private TestService testService;
+    @Autowired
+    private GroupRepository groupRepository;
+    @Autowired
+    private PermissionOverwriteRepository permissionOverwriteRepository;
 
     private RestClient restClient;
 
@@ -131,5 +137,18 @@ class GroupControllerTest {
                         .uri("/v0/group/{id}", UUID.randomUUID())
                         .retrieve()
                         .toBodilessEntity());
+    }
+
+    @Test
+    void testDeleteGroupWithPermissionOverwrites() {
+        // Mod has overwrites in sql/base.sql, they go with the group
+        restClient.delete()
+                .uri("/v0/group/{id}", GROUP_MOD_ID)
+                .retrieve()
+                .toBodilessEntity();
+
+        assertTrue(groupRepository.findById(GROUP_MOD_ID).isEmpty());
+        assertTrue(permissionOverwriteRepository.findAll().stream()
+                .noneMatch(o -> o.getGroup() != null && o.getGroup().getId().equals(GROUP_MOD_ID)));
     }
 }

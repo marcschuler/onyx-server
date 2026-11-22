@@ -3,6 +3,7 @@ package de.marcschuler.onyxserver.webclient.handler;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.jwk.OctetKeyPair;
 import de.marcschuler.onyxserver.config.WebRTConfig;
+import de.marcschuler.onyxserver.data.User;
 import de.marcschuler.onyxserver.dto.AuthChallengeProof;
 import de.marcschuler.onyxserver.error.webclient.ClientKickException;
 import de.marcschuler.onyxserver.error.webclient.ClientSecurityException;
@@ -14,12 +15,14 @@ import de.marcschuler.onyxserver.service.UserService;
 import de.marcschuler.onyxserver.service.websocket.WebSocketConnectionService;
 import de.marcschuler.onyxserver.service.websocket.WebSocketService;
 import de.marcschuler.onyxserver.webclient.KickReason;
+import de.marcschuler.onyxserver.webclient.WebClient;
 import de.marcschuler.onyxserver.webclient.WebClientState;
 import de.marcschuler.onyxserver.webclient.messages.auth.AuthSuccessMessage;
 import de.marcschuler.onyxserver.webclient.messages.client.ClientServerJoinEvent;
 import de.marcschuler.onyxserver.webclient.messages.peer.IceServerMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
@@ -27,6 +30,9 @@ import tools.jackson.core.JacksonException;
 import java.security.SignatureException;
 import java.text.ParseException;
 import java.time.Instant;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Component
 @RequiredArgsConstructor
@@ -80,8 +86,7 @@ public class AuthHandler {
 
         var keyId = cryptoService.generateKeyId(publicKey);
         if (webSocketConnectionService.clientFromKeyId(keyId).isPresent()) {
-            var existingUsername = webSocketConnectionService.clientFromKeyId(keyId).get().getUser().getUsername();
-            log.info("Client {} is already connected as {}. Kicking new instance", event.body().username(), existingUsername);
+            log.info("Client {} ({}) is already connected. Kicking new instance", event.body().username(), keyId);
             throw new ClientKickException("Client is already connected", KickReason.ALREADY_CONNECTED);
         }
         var user = userService.findById(keyId)
@@ -96,14 +101,21 @@ public class AuthHandler {
         user.setUsername(username);
         user.setLastSeen(Instant.now());
         client.setState(WebClientState.LOGGED_IN);
+        client.setServerState(webSocketService.calculateServerStateForClient(client));
         userService.save(user);
 
+        var otherClients = webSocketConnectionService.clients().stream()
+                .filter(c -> !user.getId().equals(c.getUserId()))
+                .toList();
+        var otherUsers = userService.findAllById(otherClients.stream().map(WebClient::getUserId).toList()).stream()
+                .collect(Collectors.toMap(User::getId, Function.identity()));
         var authSuccessEvent = new AuthSuccessMessage(null,
-                authService.createJWT(user),
+                authService.createJWT(user.getId()),
                 serverMapper.mapToDTO(user),
-                webSocketConnectionService.clients().stream()
-                        .filter(c -> !user.getId().equals(c.getUser().getId()))
-                        .map(serverMapper::mapToDTO)
+                otherClients.stream()
+                        .filter(c -> otherUsers.containsKey(c.getUserId()))
+                        // the channel as the client sees it: null for a channel it can't see
+                        .map(c -> serverMapper.mapToOnlineDTO(otherUsers.get(c.getUserId()), visibleChannelOf(client, c.getUserId())))
                         .toList()
         );
         client.send(authSuccessEvent);
@@ -118,9 +130,17 @@ public class AuthHandler {
                 .filter(c -> c != client)
                 .forEach(c -> c.send(joinEvent));
 
-        //TODO deprecated
         var serverTreeChangeEvent = webSocketService.createServerTreeChangeEvent(client);
         client.send(serverTreeChangeEvent);
     }
 
+
+    /**
+     * The channel of the user as the client sees it, see {@link de.marcschuler.onyxserver.webclient.ClientVisibleServerState}
+     *
+     * @return null for no channel or one the client can't see
+     */
+    private static @Nullable UUID visibleChannelOf(WebClient client, String userId) {
+        return client.getServerState().getUsersInChannels().get(userId);
+    }
 }

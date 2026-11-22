@@ -20,9 +20,6 @@ public class UserBan {
     @GeneratedValue
     private UUID id;
 
-    /**
-     * Reason shown to the banned user, may be null
-     */
     @Nullable
     @Column(length = 1024)
     private String reason;
@@ -31,9 +28,9 @@ public class UserBan {
     @Column(nullable = false)
     private Instant bannedAt;
 
-    /**
-     * The user who issued the ban, null if banned by the system
-     */
+    @Nullable
+    private Instant bannedUntil;
+
     @Nullable
     @ManyToOne
     @ToString.Exclude

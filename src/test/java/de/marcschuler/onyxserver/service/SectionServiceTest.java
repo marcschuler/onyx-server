@@ -3,22 +3,27 @@ package de.marcschuler.onyxserver.service;
 import de.marcschuler.onyxserver.OnyxTest;
 import de.marcschuler.onyxserver.TestService;
 import de.marcschuler.onyxserver.dto.SectionCreateDTO;
+import de.marcschuler.onyxserver.dto.data.ChannelDTO;
 import de.marcschuler.onyxserver.dto.data.SectionDTO;
 import de.marcschuler.onyxserver.service.websocket.WebSocketConnectionService;
+import de.marcschuler.onyxserver.webclient.ClientVisibleServerState;
+import de.marcschuler.onyxserver.webclient.WebClient;
+import de.marcschuler.onyxserver.webclient.messages.MessageBody;
 import de.marcschuler.onyxserver.webclient.messages.section.SectionChangeEvent;
-import de.marcschuler.onyxserver.webclient.messages.section.SectionCreateEvent;
-import de.marcschuler.onyxserver.webclient.messages.section.SectionDeleteEvent;
 import de.marcschuler.onyxserver.webclient.messages.section.SectionMoveEvent;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
+import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.isA;
-import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
 
 @OnyxTest
 @Transactional
@@ -58,7 +63,7 @@ class SectionServiceTest {
         assertEquals("New Section", section.getName());
         assertEquals(initialSize + 1, server.getSections().size());
         assertTrue(server.getSections().stream().anyMatch(s -> "New Section".equals(s.getName())));
-        verify(webSocketConnectionService).sendToAll(isA(SectionCreateEvent.class));
+        verify(webSocketConnectionService).serverStateChanged(null);
     }
 
     @Test
@@ -69,7 +74,7 @@ class SectionServiceTest {
         sectionService.delete(section);
 
         assertFalse(server.getSections().contains(section));
-        verify(webSocketConnectionService).sendToAll(isA(SectionDeleteEvent.class));
+        verify(webSocketConnectionService).serverStateChanged(null);
     }
 
     @Test
@@ -80,7 +85,9 @@ class SectionServiceTest {
         sectionService.order(section, 1);
 
         assertEquals(1, server.getSections().indexOf(section));
-        verify(webSocketConnectionService).sendToAll(isA(SectionMoveEvent.class));
+        // a client that only sees this section gets the order among its visible sections
+        var event = sentToClientsSeeingSection(section.getId()).apply(client(state(section.getId(), List.of())));
+        assertEquals(new SectionMoveEvent(section.getId(), 0), event);
     }
 
     @Test
@@ -92,7 +99,14 @@ class SectionServiceTest {
         sectionService.update(section, dto);
 
         assertEquals("Renamed Section", section.getName());
-        verify(webSocketConnectionService).sendToAll(isA(SectionChangeEvent.class));
+        var event = sentToClientsSeeingSection(section.getId());
+        // the channels of the section are only sent if the client sees them
+        var sees = assertInstanceOf(SectionChangeEvent.class,
+                event.apply(client(state(section.getId(), List.of(TestService.CHANNEL_LOBBY_ID)))));
+        assertEquals("Renamed Section", sees.channel().getName());
+        assertEquals(List.of(TestService.CHANNEL_LOBBY_ID), sees.channel().getChannels().stream().map(ChannelDTO::getId).toList());
+        var hidden = assertInstanceOf(SectionChangeEvent.class, event.apply(client(state(section.getId(), List.of()))));
+        assertEquals(List.of(), hidden.channel().getChannels());
     }
 
     @Test
@@ -102,5 +116,26 @@ class SectionServiceTest {
 
         assertTrue(found.isPresent());
         assertEquals(section.getId(), found.get().getId());
+    }
+    /**
+     * The event the service sent to the clients that see the section, built per client
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private Function<WebClient, MessageBody> sentToClientsSeeingSection(UUID sectionId) {
+        ArgumentCaptor<Function<WebClient, MessageBody>> captor = ArgumentCaptor.forClass((Class) Function.class);
+        verify(webSocketConnectionService).sendToClientsSeeingSection(eq(sectionId), captor.capture());
+        return captor.getValue();
+    }
+
+    private static WebClient client(ClientVisibleServerState state) {
+        var client = mock(WebClient.class);
+        when(client.getServerState()).thenReturn(state);
+        return client;
+    }
+
+    private static ClientVisibleServerState state(UUID sectionId, List<UUID> channelIds) {
+        var state = new ClientVisibleServerState();
+        state.getSections().put(sectionId, channelIds);
+        return state;
     }
 }

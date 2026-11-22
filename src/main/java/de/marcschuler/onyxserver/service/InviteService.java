@@ -10,7 +10,6 @@ import de.marcschuler.onyxserver.mapper.ServerMapper;
 import de.marcschuler.onyxserver.repository.InviteRepository;
 import de.marcschuler.onyxserver.repository.ServerRepository;
 import de.marcschuler.onyxserver.service.websocket.WebSocketConnectionService;
-import de.marcschuler.onyxserver.webclient.WebClient;
 import de.marcschuler.onyxserver.webclient.messages.client.ClientChangeEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -93,11 +92,8 @@ public class InviteService {
             userService.save(user);
             log.debug("User used the invite, usages: {} of {}", invite.getUsages(), invite.getMaxUsages());
 
-            webSocketConnectionService.clientFromKeyId(user.getId())
-                    .map(WebClient::getUser)
-                    .ifPresent(u -> webSocketConnectionService.sendToAll(
-                            new ClientChangeEvent(serverMapper.mapToDTO(u))
-                    ));
+            if (webSocketConnectionService.clientFromKeyId(user.getId()).isPresent())
+                webSocketConnectionService.sendToAll(new ClientChangeEvent(serverMapper.mapToDTO(user)));
             return invite;
         } else {
             throw new InviteException("Invite not applicable: you are already a member with all associated groups.");

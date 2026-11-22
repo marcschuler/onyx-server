@@ -1,8 +1,7 @@
 package de.marcschuler.onyxserver.webclient.handler;
 
 import de.marcschuler.onyxserver.data.Channel;
-import de.marcschuler.onyxserver.data.User;
-import de.marcschuler.onyxserver.data.permission.PermissionType;
+import de.marcschuler.onyxserver.data.permission.Permission;
 import de.marcschuler.onyxserver.service.ChannelService;
 import de.marcschuler.onyxserver.service.PermissionService;
 import de.marcschuler.onyxserver.service.websocket.WebSocketConnectionService;
@@ -40,8 +39,8 @@ class ClientHandlerTest {
     @InjectMocks
     private ClientHandler clientHandler;
 
-    private WebClient client(User user) {
-        var client = new WebClient(webSocketConnectionService, mock(WebSocketSession.class), user);
+    private WebClient client(String userId) {
+        var client = new WebClient(webSocketConnectionService, mock(WebSocketSession.class), userId);
         client.setState(WebClientState.LOGGED_IN);
         return client;
     }
@@ -51,9 +50,7 @@ class ClientHandlerTest {
         var channelId = UUID.randomUUID();
         var channel = new Channel();
         channel.setId(channelId);
-        var user = new User();
-        user.setId("user-id");
-        var client = client(user);
+        var client = client("user-id");
         var request = new ClientChannelJoinRequest(channelId);
         var message = new ClientMessage<>(request, client, LocalDateTime.now());
 
@@ -61,15 +58,14 @@ class ClientHandlerTest {
 
         clientHandler.onChannelJoinRequest(message);
 
-        verify(permissionService).checkClientAccess(client, channel, PermissionType.CHANNEL_JOIN);
-        assertEquals(channel, client.getChannel());
+        verify(permissionService).checkClientAccess(client, channel, Permission.CHANNEL_INTERACT_JOIN);
+        assertEquals(channelId, client.getChannelId());
     }
 
     @Test
     void onChannelJoinRequest_missingChannelThrowsException() {
         var channelId = UUID.randomUUID();
-        var user = new User();
-        var client = client(user);
+        var client = client("user-id");
         var request = new ClientChannelJoinRequest(channelId);
         var message = new ClientMessage<>(request, client, LocalDateTime.now());
 
@@ -81,16 +77,15 @@ class ClientHandlerTest {
 
     @Test
     void onChannelLeaveRequest_leavesChannel() {
-        var user = new User();
-        var client = client(user);
+        var client = client("user-id");
         var channel = new Channel();
         channel.setId(UUID.randomUUID());
-        client.setChannel(channel);
+        client.joinChannel(channel);
         var request = new ClientChannelLeaveRequest();
         var message = new ClientMessage<>(request, client, LocalDateTime.now());
 
         clientHandler.onChannelLeaveRequest(message);
 
-        assertNull(client.getChannel());
+        assertNull(client.getChannelId());
     }
 }

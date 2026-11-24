@@ -1,20 +1,11 @@
 package de.marcschuler.onyxserver.service;
 
+import de.marcschuler.onyxserver.TestService;
 import de.marcschuler.onyxserver.config.LimitConfig;
 import de.marcschuler.onyxserver.config.SecurityConfig;
-import de.marcschuler.onyxserver.data.Channel;
-import de.marcschuler.onyxserver.data.Group;
-import de.marcschuler.onyxserver.data.Section;
-import de.marcschuler.onyxserver.data.Server;
-import de.marcschuler.onyxserver.data.Tag;
-import de.marcschuler.onyxserver.data.User;
-import de.marcschuler.onyxserver.data.permission.Permission;
-import de.marcschuler.onyxserver.data.permission.PermissionOverwrite;
-import de.marcschuler.onyxserver.data.permission.PermissionScope;
-import de.marcschuler.onyxserver.data.permission.PermissionSubject;
-import de.marcschuler.onyxserver.data.permission.ResourceLimit;
+import de.marcschuler.onyxserver.data.*;
+import de.marcschuler.onyxserver.data.permission.*;
 import de.marcschuler.onyxserver.error.webclient.PermissionDeniedException;
-import de.marcschuler.onyxserver.TestService;
 import de.marcschuler.onyxserver.repository.PermissionOverwriteRepository;
 import de.marcschuler.onyxserver.repository.ServerRepository;
 import de.marcschuler.onyxserver.repository.UserRepository;
@@ -28,12 +19,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.util.ReflectionTestUtils;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 import static de.marcschuler.onyxserver.data.permission.Permission.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -536,6 +524,49 @@ class PermissionServiceTest {
 
         assertDoesNotThrow(() -> permissionService.checkControllerAccess(channel, CHANNEL_CHAT_READ));
         verifyNoInteractions(serverRepository);
+    }
+
+    /*
+        Super user mode
+     */
+
+    @Test
+    void superUserIsAllowedEverything() {
+        ReflectionTestUtils.setField(permissionService, "superUserId", user.getId());
+        user.setBan(TestService.ban("test"));
+
+        assertAllowed(channel, CHANNEL_CHAT_WRITE);
+        assertAllowedOnServer(SERVER_MANAGE_NAME);
+        assertTrue(permissionService.hasAccess(user, overwrites, section, channel, CHANNEL_CHAT_WRITE));
+        assertEquals(MAX_UPLOAD, uploadLimit(channel));
+    }
+
+    @Test
+    void otherUsersAreDeniedEverythingInSuperUserMode() {
+        ReflectionTestUtils.setField(permissionService, "superUserId", "someone else");
+        allow(null, members, ADMINISTRATOR);
+
+        assertDenied(channel, CHANNEL_CHAT_READ);
+        assertDeniedOnServer(SELF_AVATAR);
+        assertFalse(permissionService.hasAccess(user, overwrites, section, channel, CHANNEL_CHAT_READ));
+        assertEquals(0, uploadLimit(channel));
+    }
+
+    @Test
+    void onlySuperUserCanLogin() {
+        assertTrue(permissionService.canLogin(user.getId()));
+
+        ReflectionTestUtils.setField(permissionService, "superUserId", user.getId());
+        assertTrue(permissionService.canLogin(user.getId()));
+        assertFalse(permissionService.canLogin("someone else"));
+    }
+
+    @Test
+    void blankSuperUserIdDisablesSuperUserMode() {
+        ReflectionTestUtils.setField(permissionService, "superUserId", " ");
+
+        assertTrue(permissionService.canLogin("anyone"));
+        assertDenied(channel, CHANNEL_CHAT_READ);
     }
 
     /*

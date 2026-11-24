@@ -12,11 +12,13 @@ import de.marcschuler.onyxserver.repository.PermissionOverwriteRepository;
 import de.marcschuler.onyxserver.repository.ServerRepository;
 import de.marcschuler.onyxserver.repository.UserRepository;
 import de.marcschuler.onyxserver.webclient.WebClient;
+import jakarta.annotation.PostConstruct;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
@@ -36,6 +38,36 @@ public class PermissionService {
     // not ServerService: ServerService → ChatService → FileService → PermissionService would be a dependency cycle
     private final ServerRepository serverRepository;
 
+    /**
+     * Super user mode, for regaining access to the server (env var {@code ONYX_SUPERUSER}).
+     * When set to a user id, only that user can log in and is allowed everything; every other user is denied everything.
+     */
+    @Value("${onyx.super-user:}")
+    private @Nullable String superUserId;
+
+    @PostConstruct
+    void logSuperUserMode() {
+        if (isSuperUserMode())
+            log.warn("Super user mode is active: only user {} can log in and is allowed everything, all other users are denied", superUserId);
+    }
+
+    public boolean isSuperUserMode() {
+        return superUserId != null && !superUserId.isBlank();
+    }
+
+    /**
+     * Whether super user mode is active and the user is the super user. The super user skips all checks, including bans
+     */
+    public boolean isSuperUser(@NonNull User user) {
+        return isSuperUserMode() && superUserId.equals(user.getId());
+    }
+
+    /**
+     * Whether a user may log in: always, unless super user mode is active and the user is not the super user
+     */
+    public boolean canLogin(@NonNull String userId) {
+        return !isSuperUserMode() || superUserId.equals(userId);
+    }
 
     /**
      * @param type the permission to check. Must be a leaf (the most specific permission for the action)
@@ -48,6 +80,14 @@ public class PermissionService {
             throw new IllegalStateException("section cannot be null while channel is null");
         if (channel != null && !section.getId().equals(channel.getSection().getId()))
             throw new IllegalStateException("given section does not match for a channel");
+
+        if (isSuperUserMode()) {
+            if (isSuperUser(user)) {
+                log.trace("User {} is super user, {} granted", user.getUsername(), type);
+                return;
+            }
+            throw new PermissionDeniedException("Server is in super user mode", type);
+        }
 
         if (user.isBanned()) {
             log.warn("User {} has been banned", user.getUsername());
@@ -88,6 +128,8 @@ public class PermissionService {
             throw new IllegalArgumentException("Only the most specific permission can be checked, " + type + " has children");
         if (channel != null && section == null)
             throw new IllegalStateException("section cannot be null while channel is null");
+        if (isSuperUserMode())
+            return isSuperUser(user);
         if (user.isBanned() || user.isPendingAccess())
             return false;
 
@@ -124,6 +166,7 @@ public class PermissionService {
      * Resolves a limit for a user, e.g. the maximum upload size in a channel.
      * A limit only bounds an action: check the matching permission with {@link #verifyAccess} as well.
      * <ul>
+     *     <li>in super user mode the super user gets the hard cap, everyone else 0</li>
      *     <li>administrators get the hard cap</li>
      *     <li>otherwise the latest step that sets the limit decides; within a step the highest value wins</li>
      *     <li>if no step sets it, the configured default applies</li>
@@ -132,6 +175,8 @@ public class PermissionService {
      */
     public long resolveLimit(@NonNull User user, @NonNull Server server, @Nullable Section section, @Nullable Channel channel, @NonNull ResourceLimit limit) {
         var max = limitConfig.max(limit);
+        if (isSuperUserMode())
+            return isSuperUser(user) ? max : 0;
         var overwrites = buildOverwriteList(user, server, section, channel);
         if (isAdministrator(overwrites))
             return max;

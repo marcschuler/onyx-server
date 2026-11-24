@@ -8,10 +8,7 @@ import de.marcschuler.onyxserver.dto.AuthChallengeProof;
 import de.marcschuler.onyxserver.error.webclient.ClientKickException;
 import de.marcschuler.onyxserver.error.webclient.ClientSecurityException;
 import de.marcschuler.onyxserver.mapper.ServerMapper;
-import de.marcschuler.onyxserver.service.AuthService;
-import de.marcschuler.onyxserver.service.CryptoService;
-import de.marcschuler.onyxserver.service.ServerService;
-import de.marcschuler.onyxserver.service.UserService;
+import de.marcschuler.onyxserver.service.*;
 import de.marcschuler.onyxserver.service.websocket.WebSocketConnectionService;
 import de.marcschuler.onyxserver.service.websocket.WebSocketService;
 import de.marcschuler.onyxserver.webclient.KickReason;
@@ -50,6 +47,7 @@ public class AuthHandler {
 
     private final WebRTConfig webRTConfig;
     private final ServerService serverService;
+    private final PermissionService permissionService;
 
     @EventListener
     public void onLogin(WebSocketConnectionService.PreliminaryMessage event) throws JOSEException {
@@ -85,6 +83,10 @@ public class AuthHandler {
         }
 
         var keyId = cryptoService.generateKeyId(publicKey);
+        if (!permissionService.canLogin(keyId)) {
+            log.warn("Server is in super user mode, rejecting login of {} ({})", username, keyId);
+            throw new ClientKickException("Server is in super user mode", KickReason.UNAUTHORIZED_REQUEST);
+        }
         if (webSocketConnectionService.clientFromKeyId(keyId).isPresent()) {
             log.info("Client {} ({}) is already connected. Kicking new instance", event.body().username(), keyId);
             throw new ClientKickException("Client is already connected", KickReason.ALREADY_CONNECTED);
@@ -92,7 +94,9 @@ public class AuthHandler {
         var user = userService.findById(keyId)
                 .orElseGet(() -> userService.registerUser(username, publicKey));
         log.info("User connected: {} ({} formerly known as {})", keyId, username, user.getUsername());
-        if (user.isBanned()) {
+        if (user.isBanned() && permissionService.isSuperUser(user)) {
+            log.warn("User {} is banned, but logs in as super user", keyId);
+        } else if (user.isBanned()) {
             var reason = user.getBan().getReason();
             throw new ClientKickException(reason != null ? "You are banned from this server: " + reason : "You are banned from this server", KickReason.BANNED);
         }

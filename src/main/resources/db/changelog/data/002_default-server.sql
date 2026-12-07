@@ -15,7 +15,7 @@ INSERT INTO SERVER_DESCRIPTION (SERVER_ID, DESCRIPTION_ID, DESCRIPTION_ORDER) VA
 INSERT INTO MARKDOWN_MESSAGE_CONTENT (ID, TEXT) VALUES ('0e5e7a1c-0000-4000-8000-000000000102', '## Admin Access
 An invite code was printed to the server log on first startup.
 
-To redeem it, open your **user settings** (bottom-left corner; right to your username), go to **account settings** and enter the code there.
+To redeem it, open your **user settings** (bottom-left corner; "..." right to your username), go to **account on ...** and enter the code there.
 
 > The code is single-use and expires after 14 days.');
 INSERT INTO SERVER_DESCRIPTION (SERVER_ID, DESCRIPTION_ID, DESCRIPTION_ORDER) VALUES ('0e5e7a1c-0000-4000-8000-000000000001', '0e5e7a1c-0000-4000-8000-000000000102', 1);
